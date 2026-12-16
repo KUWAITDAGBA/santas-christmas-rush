@@ -1,55 +1,53 @@
-// Unified keyboard + touch input for the plane. DOM handlers write it, the flight step reads it.
-import type { FlightInput } from './flight';
+import type { SleighInput } from './sleigh';
 
 export const input = {
   keys: new Set<string>(),
-  /** Touch joystick, -1 … 1 (right +, forward +). */
+  /** Touch virtual joystick (-1..1). */
   joyX: 0,
   joyY: 0,
-  /** Touch throttle rocker and fire button (held). */
-  touchThrottle: 0,
-  touchFire: false,
-  /** Set by R; the flight loop clears it after resetting. */
-  resetRequested: false,
+  /** Touch altitude rocker (-1..1). */
+  touchClimb: 0,
+  /** Touch boost button (held). */
+  touchBoost: false,
+  /** Quick menu/reset request on R key. */
+  menuRequested: false,
 };
 
-const PITCH_DOWN = ['KeyW', 'ArrowUp'];
-const PITCH_UP = ['KeyS', 'ArrowDown'];
-const ROLL_LEFT = ['KeyA', 'ArrowLeft'];
-const ROLL_RIGHT = ['KeyD', 'ArrowRight'];
-const YAW_LEFT = ['KeyQ'];
-const YAW_RIGHT = ['KeyE'];
-const FASTER = ['ShiftLeft', 'ShiftRight'];
-const SLOWER = ['ControlLeft', 'ControlRight'];
-const FIRE = ['Space'];
-const RESET = ['KeyR'];
+const FORWARD = ['KeyW', 'ArrowUp'];
+const BACKWARD = ['KeyS', 'ArrowDown'];
+const LEFT = ['KeyA', 'ArrowLeft'];
+const RIGHT = ['KeyD', 'ArrowRight'];
+const BOOST = ['Space'];
+const CLIMB_UP = ['KeyE', 'ShiftLeft', 'ShiftRight'];
+const CLIMB_DOWN = ['KeyQ', 'ControlLeft', 'ControlRight'];
+const MENU_KEY = ['KeyR'];
 
 const any = (codes: string[]) => codes.some((c) => input.keys.has(c));
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
-/** Stick, rudder and throttle from keys + touch. */
-export function readFlight(out: FlightInput) {
-  out.pitch = clamp1((any(PITCH_DOWN) ? 1 : 0) - (any(PITCH_UP) ? 1 : 0) + input.joyY);
-  out.roll = clamp1((any(ROLL_RIGHT) ? 1 : 0) - (any(ROLL_LEFT) ? 1 : 0) + input.joyX);
-  out.yaw = (any(YAW_RIGHT) ? 1 : 0) - (any(YAW_LEFT) ? 1 : 0);
-  out.throttle = clamp1((any(FASTER) ? 1 : 0) - (any(SLOWER) ? 1 : 0) + input.touchThrottle);
+export function readSleighInput(out: SleighInput): SleighInput {
+  out.moveX = clamp1((any(RIGHT) ? 1 : 0) - (any(LEFT) ? 1 : 0) + input.joyX);
+  out.moveZ = clamp1((any(FORWARD) ? 1 : 0) - (any(BACKWARD) ? 1 : 0) + input.joyY);
+  out.climb = clamp1((any(CLIMB_UP) ? 1 : 0) - (any(CLIMB_DOWN) ? 1 : 0) + input.touchClimb);
+  out.boost = any(BOOST) || input.touchBoost;
   return out;
 }
 
-export function wantsFire() {
-  return any(FIRE) || input.touchFire;
-}
-
-/** Installs window keyboard listeners; returns the cleanup. */
 export function bindKeyboard() {
-  const handled = [...FIRE, ...PITCH_DOWN, ...PITCH_UP, ...ROLL_LEFT, ...ROLL_RIGHT];
+  const preventCodes = new Set([...FORWARD, ...BACKWARD, ...LEFT, ...RIGHT, ...BOOST]);
   const down = (e: KeyboardEvent) => {
-    if (handled.includes(e.code)) e.preventDefault();
-    if (RESET.includes(e.code) && !e.repeat) input.resetRequested = true;
+    if (preventCodes.has(e.code)) e.preventDefault();
+    if (MENU_KEY.includes(e.code) && !e.repeat) input.menuRequested = true;
     input.keys.add(e.code);
   };
   const up = (e: KeyboardEvent) => input.keys.delete(e.code);
-  const blur = () => input.keys.clear();
+  const blur = () => {
+    input.keys.clear();
+    input.joyX = 0;
+    input.joyY = 0;
+    input.touchClimb = 0;
+    input.touchBoost = false;
+  };
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
   window.addEventListener('blur', blur);

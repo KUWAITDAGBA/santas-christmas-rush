@@ -1,3 +1,21 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.font-festive {
+  font-family: 'Fredoka', 'Nunito', system-ui, sans-serif;
+}
+
+@keyframes timer-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.animate-timer-pulse {
+  animation: timer-pulse 0.8s ease-in-out infinite;
+}

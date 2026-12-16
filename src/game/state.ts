@@ -1,8 +1,58 @@
-// Shared mutable game state, read every frame (never put this in React state).
-import { createFlight, createGun } from './flight';
+import { createBirds } from './birds';
+import { createGameSession, resetSessionForPlay, type GamePhase } from './gameplay';
+import { createSleigh } from './sleigh';
+import { createHouses, createVillageProps } from './village';
 
-/** The one plane simulation. Camera, sun and HUD read it; only <Airplane> writes it. */
-export const plane = createFlight();
+const BEST_KEY = 'santas_christmas_rush_best_v1';
 
-/** Live bullets. <Airplane> fires and moves them, <Bullets> draws them. */
-export const gun = createGun();
+function loadBestScore(): number {
+  try {
+    const raw = localStorage.getItem(BEST_KEY);
+    const n = raw ? Number(raw) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveBestScore(score: number) {
+  try {
+    localStorage.setItem(BEST_KEY, String(score));
+  } catch {
+    // Ignore storage quota / private-mode restrictions
+  }
+}
+
+export const houses = createHouses();
+export const villageProps = createVillageProps(houses);
+export const sleigh = createSleigh();
+export const birds = createBirds();
+export const game = createGameSession(loadBestScore());
+
+const listeners = new Set<() => void>();
+
+export function subscribeUI(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function notifyUI() {
+  if (game.bestScore > loadBestScore()) saveBestScore(game.bestScore);
+  for (const fn of listeners) fn();
+}
+
+export function startGame() {
+  resetSessionForPlay(game, sleigh, houses, birds);
+  notifyUI();
+}
+
+export function setPhase(phase: GamePhase) {
+  if (phase === 'menu') {
+    resetSessionForPlay(game, sleigh, houses, birds);
+    game.phase = 'menu';
+    game.endReason = null;
+  } else {
+    game.phase = phase;
+  }
+  notifyUI();
+}

@@ -2,15 +2,15 @@ import { useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CAMERA, PHYSICS_DEMO } from './config';
 import { bindKeyboard } from './game/input';
-import { Airplane, Bullets } from './components/Airplane';
-import { ChaseCamera } from './components/ChaseCamera';
-import { Hud } from './components/Hud';
-import { MobileControls, useIsTouch } from './components/MobileControls';
-import { World } from './components/World';
+import { Birds } from './components/r3f/Birds';
+import { ChaseCamera } from './components/r3f/ChaseCamera';
+import { PresentsAndEffects } from './components/r3f/Presents';
+import { SantaSleigh } from './components/r3f/SantaSleigh';
+import { World } from './components/r3f/World';
+import { Hud } from './components/ui/Hud';
+import { GameMenus } from './components/ui/Menus';
+import { MobileControls, useIsTouch } from './components/ui/MobileControls';
 import { LazyPhysics } from './physics/LazyPhysics';
-
-const HINT = 'Shift / Ctrl: speed up / down · W / S: nose down / up · A / D: roll · Q / E: yaw · Space: fire · R: reset';
-const TOUCH_HINT = 'stick: pitch & roll (up = nose down) · ▲ / ▼: speed · FIRE';
 
 export default function App() {
   const physics = PHYSICS_DEMO || new URLSearchParams(window.location.search).get('physics') === '1';
@@ -18,19 +18,18 @@ export default function App() {
   useEffect(bindKeyboard, []);
 
   return (
-    <div className="relative h-full w-full">
-      <Canvas shadows dpr={[1, 2]} camera={{ fov: CAMERA.fov, near: 0.5, far: CAMERA.far, position: [0, 3, 15] }}>
+    <div className="relative h-full w-full overflow-hidden bg-[#08142b]">
+      <Canvas shadows dpr={[1, 2]} camera={{ fov: CAMERA.fov, near: 0.5, far: CAMERA.far, position: [0, 26, 60] }}>
         <World />
-        <Airplane />
-        <Bullets />
+        <SantaSleigh />
+        <Birds />
+        <PresentsAndEffects />
         <ChaseCamera />
         {physics && <LazyPhysics />}
       </Canvas>
-      <div className="pointer-events-none absolute left-3 top-3 max-w-[60%] rounded bg-black/40 px-2 py-1 text-xs text-white">
-        {touch ? TOUCH_HINT : HINT}
-      </div>
-      <Hud />
+      <Hud touch={touch} />
       <MobileControls touch={touch} />
+      <GameMenus />
     </div>
   );
 }

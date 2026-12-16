@@ -1,5 +1,48 @@
 {
-  "models": {},
+  "models": {
+    "christmasTree1": {
+      "url": "https://agent8-games.verse8.io/assets/3d/justcreate/Low Poly 4 Seasons Nature/Models/Props/ChristmasTree_01.glb",
+      "description": "Decorated green low-poly Christmas tree with red/orange baubles and candy canes"
+    },
+    "christmasTree2": {
+      "url": "https://agent8-games.verse8.io/assets/3d/justcreate/Low Poly 4 Seasons Nature/Models/Props/ChristmasTree_02.glb",
+      "description": "Snow-covered low-poly Christmas tree with ornaments and candy canes"
+    },
+    "winterTree": {
+      "url": "https://agent8-games.verse8.io/assets/3d/justcreate/Low Poly 4 Seasons Nature/Models/Nature/Winter_Tree_05.glb",
+      "description": "Tall snow-covered conifer tree"
+    },
+    "snowman": {
+      "url": "https://agent8-games.verse8.io/assets/3d/justcreate/Low Poly 4 Seasons Nature/Models/Props/Snowman_01.glb",
+      "description": "Low-poly snowman with top hat and carrot nose"
+    },
+    "candyCane": {
+      "url": "https://agent8-games.verse8.io/assets/3d/justcreate/LowPolyCartoonInterior/Models/Christmas/ChristmasLollipop_01.glb",
+      "description": "Red and white striped candy cane"
+    },
+    "giftRedWhite": {
+      "url": "https://agent8-games.verse8.io/assets/3d/justcreate/Low Poly 4 Seasons Nature/Models/Props/GiftBox_02.glb",
+      "description": "Red gift box with white ribbon and bow"
+    },
+    "giftWhiteRed": {
+      "url": "https://agent8-games.verse8.io/assets/3d/justcreate/Low Poly 4 Seasons Nature/Models/Props/GiftBox_01.glb",
+      "description": "White gift box with red ribbon and bow"
+    },
+    "giftRedGold": {
+      "url": "https://agent8-games.verse8.io/assets/3d/justcreate/Low Poly 4 Seasons Nature/Models/Props/GiftBox_03.glb",
+      "description": "Red gift box with orange-gold ribbon and bow"
+    }
+  },
+  "audio": {
+    "bgm": {
+      "url": "https://agent8-games.verse8.io/0xa8720b596fbcc6fb5aecb0304b4b956d6aba6a04/mcp-uploads/static-assets/varco-52c6e59c-97f7-59b5-86e5-200066418443.ogg",
+      "description": "VARCO Music — cheerful Christmas arcade instrumental background music"
+    },
+    "sleighBells": {
+      "url": "https://agent8-games.verse8.io/0xa8720b596fbcc6fb5aecb0304b4b956d6aba6a04/mcp-uploads/static-assets/varco-b2778672-70a2-4a21-8301-f801c76958e3.ogg",
+      "description": "VARCO SFX — rhythmic jingle sleigh bells with winter shimmer"
+    }
+  },
   "textures": {},
   "animations": {
     "anims/idle": {
@@ -13,90 +56,6 @@
     "anims/run": {
       "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/run-medium.glb",
       "description": "run loop, in place (mixamorig) — state `run`"
-    },
-    "anims/sprint": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/run-fast.glb",
-      "description": "fast run loop, in place (mixamorig) — read by <Character> in the character templates; nothing in this template plays it"
-    },
-    "anims/jump": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/jump.glb",
-      "description": "jump (mixamorig) — read by <Character> in the character templates; nothing in this template plays it"
-    },
-    "anims/swim": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/swim.glb",
-      "description": "swim loop, in place (mixamorig) — read by <Character> in the character templates; nothing in this template plays it"
-    },
-    "anims/idle-01": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/idle-01.glb",
-      "description": "another idle loop (mixamorig) — put its url on anims/idle to use it"
-    },
-    "anims/rifle-idle": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/rifle-idle.glb",
-      "description": "idle loop holding a rifle in both hands (mixamorig) — played instead of idle while a character holds a gun that isn't short (0.4 m or less by override / info file, else not named pistol / revolver / handgun — game/hold.ts gunClipSet)"
-    },
-    "anims/rifle-walk": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/rifle-walk.glb",
-      "description": "walk loop holding a rifle, in place (mixamorig)"
-    },
-    "anims/rifle-run": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/rifle-run.glb",
-      "description": "run loop holding a rifle, in place (mixamorig)"
-    },
-    "anims/pistol-idle": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/pistol-idle.glb",
-      "description": "idle loop holding a pistol (mixamorig) — played instead of idle while a character holds a short gun"
-    },
-    "anims/pistol-run": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/pistol-run.glb",
-      "description": "run loop holding a pistol, in place (mixamorig) — played instead of run while a character holds a short gun"
-    },
-    "anims/attack": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/melee-attack.glb",
-      "description": "melee weapon swing, played once (mixamorig) — move `attack`"
-    },
-    "anims/punch": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/punch-00.glb",
-      "description": "punch, played once (mixamorig) — move `punch`"
-    },
-    "anims/punch2": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/punch-01.glb",
-      "description": "another punch, played once (mixamorig) — move `punch2`"
-    },
-    "anims/kick": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/kick-00.glb",
-      "description": "kick, played once (mixamorig) — move `kick`"
-    },
-    "anims/kick2": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/kick-01.glb",
-      "description": "another kick, played once (mixamorig) — move `kick2`"
-    },
-    "anims/kick3": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/kick-02.glb",
-      "description": "another kick, played once (mixamorig) — move `kick3`"
-    },
-    "anims/cast": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/cast.glb",
-      "description": "spell cast, played once (mixamorig) — move `cast`"
-    },
-    "anims/hit": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/hit-to-body.glb",
-      "description": "flinch from a hit to the body, played once (mixamorig) — move `hit`"
-    },
-    "anims/dance": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/dance-wave.glb",
-      "description": "wave dance, played once (mixamorig) — move `dance`"
-    },
-    "anims/death": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/death-backward.glb",
-      "description": "falls over backwards and stays down (mixamorig) — move `death`"
-    },
-    "anims/dance-locking": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/dance-locking.glb",
-      "description": "locking dance (mixamorig) — put its url on anims/dance to use it"
-    },
-    "anims/death-forward": {
-      "url": "https://agent8-games.verse8.io/assets/3d/animations/mixamorig/death-foward.glb",
-      "description": "falls over forwards (mixamorig; the file name is spelled 'foward') — put its url on anims/death to use it"
     }
   }
 }

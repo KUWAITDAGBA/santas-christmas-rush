@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "title": "Santa's Christmas Rush"
+  },
+  "menu": {
+    "title": "SANTA'S CHRISTMAS RUSH",
+    "subtitle": "Fly over the winter village, deliver presents to every glowing rooftop, and dodge mischievous night birds!",
+    "startGame": "Start Game",
+    "howToPlay": "How to Play",
+    "soundOn": "Sound: ON",
+    "soundOff": "Sound: OFF",
+    "bestScore": "Best Score: {score}"
+  },
+  "howToPlay": {
+    "title": "How to Play",
+    "controlsHeading": "Flying Controls",
+    "controlsDesktop": "Use W A S D or Arrow Keys to fly forward, backward, left, and right. Hold Space for a magical speed boost. Use Q / E (or Shift / Ctrl) to climb or swoop.",
+    "controlsMobile": "Use the virtual joystick on the left to steer, Boost on the right for extra speed, and ▲ / ▼ to adjust altitude.",
+    "rulesHeading": "Delivery & Rules",
+    "ruleDelivery": "Fly directly over glowing rooftop beacons to drop presents automatically. Presents replenish automatically on your sleigh.",
+    "ruleBonus": "Each successful delivery awards 100 points and +5 bonus seconds (+50 for Perfect center drops, +50 every 3-delivery streak).",
+    "ruleBirds": "Dodge flying birds! Each collision knocks 10 seconds off your clock.",
+    "ruleCrash": "Five bird collisions (5/5) will cause Santa to lose control and crash, ending the game immediately.",
+    "back": "Back to Menu",
+    "startNow": "Let's Fly!"
+  },
+  "hud": {
+    "giftsLabel": "Gifts Delivered",
+    "giftsValue": "{delivered} / {total}",
+    "scoreLabel": "Score",
+    "scoreValue": "{score}",
+    "streakBadge": "Streak x{streak}",
+    "collisionsLabel": "Bird Hits",
+    "collisionsValue": "{hits}/{max}",
+    "presentsLabel": "Sleigh Bag",
+    "presentsValue": "{count} / {max}",
+    "dropZoneReady": "DROP ZONE!",
+    "boostReady": "BOOST",
+    "boostActive": "BOOSTING!",
+    "hintDesktop": "W A S D / Arrows: Fly  ·  Q / E: Altitude  ·  Space: Boost  ·  R: Menu",
+    "hintMobile": "Left Stick: Fly  ·  ▲ / ▼: Altitude  ·  BOOST: Speed",
+    "soundOn": "Sound On",
+    "soundOff": "Muted"
+  },
+  "events": {
+    "deliveryStandard": "Gift Delivered! +{points} pts  ·  +{seconds}s",
+    "deliveryPerfect": "Perfect Drop! +{points} pts  ·  +{seconds}s",
+    "deliveryStreak": "Streak x{streak}! +{points} pts  ·  +{seconds}s",
+    "birdHit": "Bird Hit! -{seconds}s  ({hits}/{max})",
+    "crashIncoming": "Mayday! Five Hits — Santa's Going Down!",
+    "allDelivered": "Every House Delivered! +{bonus} Bonus!"
+  },
+  "gameOver": {
+    "titleCrash": "SANTA CRASHED!",
+    "subtitleCrash": "Too many bird collisions sent the sleigh tumbling into the snow!",
+    "titleTimeout": "TIME'S UP!",
+    "subtitleTimeout": "Christmas Eve clock struck zero—what a magical flight!",
+    "titleComplete": "VILLAGE COMPLETE!",
+    "subtitleComplete": "Every single house in the village received a Christmas present!",
+    "finalScore": "Final Score",
+    "giftsDelivered": "Gifts Delivered",
+    "totalCollisions": "Bird Collisions",
+    "bestStreak": "Best Streak",
+    "timeRemaining": "Time Left",
+    "playAgain": "Play Again",
+    "mainMenu": "Main Menu"
+  }
+}
