@@ -1,36 +1,33 @@
-# basic-3d-flightview
+# Santa's Christmas Rush
 
-React Three Fiber flight skeleton: a primitive airplane takes off from a
-1000 m runway over grass and sea, followed by a banking chase camera. Space
-fires tracers; seeded scenery is instanced on the ground and in the sky; a
-HUD shows speed and altitude. The plane is the template's own kinematic
-flight step (`src/game/flight.ts`, tested with `bun test`); rapier is only
-loaded for dynamic bodies.
+A 3D Christmas arcade flight game built with **React Three Fiber**, **Three.js**, **TypeScript**, and **Tailwind CSS**.
 
-Stack: React 19, three, @react-three/fiber 9, @react-three/drei 10,
-@react-three/rapier 2 (lazy, not in the first load), Vite, Tailwind.
+Fly Santa's sleigh pulled by four animated reindeer (led by Rudolph) with a gift-throwing elf on the back across a snowy winter village. Automatically deliver presents to glowing rooftops while dodging flying birds, throwing rocks at patrolling Grinches, and racing the countdown clock!
 
-## Run
+## Gameplay & Features
 
-```bash
-bun install
-bun run dev          # http://localhost:5173  (?touch=1 shows touch controls, ?physics=1 mounts the rapier demo)
-bun test             # flight tests
-bun run build && bun run preview
-```
-
-## First load (vite build)
-
-| chunk | size |
-| --- | --- |
-| `index-*.js` (first load) | 1,165.17 kB |
-| `PhysicsDemo-*.js` (rapier + inlined wasm) | 2,258.80 kB, fetched only when `LazyPhysics` mounts |
+- **Stylized 3D Winter Village:** 16 snow-covered houses across 5 architectural styles with glowing windows, chimney smoke, twinkling eaves lights, streetlamps, a town square Christmas tree, glowing moon, stars, and GPU falling snow.
+- **Sleigh, Reindeer & Elf Crew:** Smooth sleigh-relative arcade flight (`W/S` forward/back, `A/D` turn left/right, `Q/E` altitude, `Shift` boost), 4 animated galloping reindeer, and an animated elf on the back platform throwing gifts onto rooftops.
+- **Automatic Gift Delivery & Scoring:** Fly over glowing rooftop beacons to drop presents (`+100` pts, `+4s` bonus time, `+50` Perfect drop bonus, `+50` every 3-delivery streak).
+- **Bird Obstacles & 5-Hit Crash:** Dynamic bird flocks scale with elapsed time; collisions deduct `8s` with a `1.5s` invulnerability window, and `5/5` hits trigger a dramatic crash sequence.
+- **Ground Grinches & Sleigh Health:** 3 patrolling Grinches shoot upward at Santa's sleigh (`-20%` Sleigh HP per hit). Press `Space` (or tap `ROCK` on mobile) to drop rocks—2 hits knock a Grinch out for `25s` and award `+250` points.
+- **Desktop & Mobile Ready:** Responsive HUD, Main Menu, How to Play, Game Over / replay reset, touch virtual joystick + `ROCK` / `BOOST` / altitude controls, and VARCO + Web Audio sound effects with mute toggle.
 
 ## Controls
 
-| | |
-| --- | --- |
-| Desktop | Shift / Ctrl speed up / down, W / S nose down / up, A / D roll, Q / E yaw, Space fire, R reset |
-| Touch | stick (bottom-left) pitch & roll, ▲ / ▼ throttle and FIRE (bottom-right) |
+| Action | Desktop | Mobile |
+| --- | --- | --- |
+| Move Forward / Back | `W` / `S` or `↑` / `↓` | Left Virtual Joystick |
+| Turn Left / Right | `A` / `D` or `←` / `→` | Left Virtual Joystick |
+| Climb / Swoop | `E` / `Q` (or `Ctrl`) | `▲` / `▼` Buttons |
+| Throw Rock (hit Grinches) | `Space` | `ROCK` Button |
+| Speed Boost | `Shift` | `BOOST` Button |
 
-Take off: hold Shift about 4 s (≈ 290 km/h), then S to lift the nose.
+## Local Development
+
+```bash
+npm install --legacy-peer-deps
+npm run dev
+npm run typecheck
+npm run build
+```
