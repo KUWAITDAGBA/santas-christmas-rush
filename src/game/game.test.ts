@@ -46,10 +46,10 @@ describe('sleigh flight and bounds', () => {
 describe('birds & progressive difficulty', () => {
   it('scales difficulty tiers strictly by elapsed seconds', () => {
     assert.equal(getDifficultyTier(0), 0);
-    assert.equal(getDifficultyTier(59.9), 0);
-    assert.equal(getDifficultyTier(60), 1);
-    assert.equal(getDifficultyTier(119.9), 1);
-    assert.equal(getDifficultyTier(120), 2);
+    assert.equal(getDifficultyTier(29.9), 0);
+    assert.equal(getDifficultyTier(30), 1);
+    assert.equal(getDifficultyTier(59.9), 1);
+    assert.equal(getDifficultyTier(60), 2);
     assert.ok(BIRDS.maxCountByTier[2] > BIRDS.maxCountByTier[0]);
   });
 
@@ -184,12 +184,12 @@ describe('automatic gift delivery, scoring, crash & restart', () => {
     assert.equal(session.sleighHealth, SLEIGH.maxHealth);
     assert.equal(session.deliveredCount, 0);
     assert.equal(session.timeRemaining, TIMER.initialSeconds);
-    assert.equal(formatTimer(session.timeRemaining), '03:00');
+    assert.equal(formatTimer(session.timeRemaining), '01:30');
   });
 });
 
-describe('Grinch enemy, sleigh health, and two-rock knockout', () => {
-  it('reduces sleigh health when Grinch shots hit and crashes at 0 HP', () => {
+describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
+  it('spawns multiple Grinches, reduces sleigh health when shots hit, and crashes at 0 HP', () => {
     const houses = createHouses();
     const sleigh = createSleigh();
     const birds = createBirds();
@@ -197,7 +197,11 @@ describe('Grinch enemy, sleigh health, and two-rock knockout', () => {
     const session = createGameSession();
     resetSessionForPlay(session, sleigh, houses, birds, grinch);
 
-    for (let i = 0; i < 4; i++) {
+    assert.equal(grinch.units.length, GRINCH.count);
+    assert.ok(grinch.units.length > 1);
+
+    const hitsNeeded = Math.ceil(SLEIGH.maxHealth / GRINCH.shotDamage);
+    for (let i = 0; i < hitsNeeded; i++) {
       sleigh.invulnTimer = 0;
       grinch.shots.push({
         id: 500 + i,
@@ -216,7 +220,7 @@ describe('Grinch enemy, sleigh health, and two-rock knockout', () => {
     assert.equal(session.phase, 'crashing');
   });
 
-  it('requires two rocks to knock out the Grinch for 120 seconds, then revives him', () => {
+  it('requires two rocks to knock out a Grinch for 25 seconds, then revives him', () => {
     const houses = createHouses();
     const sleigh = createSleigh();
     const birds = createBirds();
@@ -224,9 +228,9 @@ describe('Grinch enemy, sleigh health, and two-rock knockout', () => {
     const session = createGameSession();
     resetSessionForPlay(session, sleigh, houses, birds, grinch);
 
-    // Position Santa near Grinch
-    sleigh.pos.x = grinch.x;
-    sleigh.pos.z = grinch.z + 6;
+    const target = grinch.units[0];
+    sleigh.pos.x = target.x;
+    sleigh.pos.z = target.z + 6;
     sleigh.pos.y = 10;
 
     // 1st rock hit -> HP drops 2 -> 1 (still active)
@@ -234,26 +238,29 @@ describe('Grinch enemy, sleigh health, and two-rock knockout', () => {
     for (let f = 0; f < 60 && grinch.rocks.length > 0; f++) {
       stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, false);
     }
-    assert.equal(grinch.hp, 1);
-    assert.equal(grinch.status, 'active');
+    assert.equal(target.hp, 1);
+    assert.equal(target.status, 'active');
 
-    // 2nd rock hit -> knocked out for 120s + bonus points
+    // 2nd rock hit -> knocked out for 25s + bonus points
     session.rockCooldownTimer = 0;
     stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, true);
     for (let f = 0; f < 60 && grinch.rocks.length > 0; f++) {
       stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, false);
     }
-    assert.equal(grinch.hp, 0);
-    assert.equal(grinch.status, 'knocked_out');
-    assert.ok(grinch.knockoutTimer > GRINCH.knockoutSeconds - 2);
+    assert.equal(target.hp, 0);
+    assert.equal(target.status, 'knocked_out');
+    assert.ok(target.knockoutTimer > GRINCH.knockoutSeconds - 2);
     assert.ok(session.score >= GRINCH.knockoutBonusPoints);
 
-    // Advance 120s (in 0.08s steps) -> Grinch revives
-    for (let s = 0; s < 1600 && grinch.status === 'knocked_out'; s++) {
-      session.timeRemaining = 180; // keep game alive
+    // Advance 25s (keeping sleigh alive from other Grinches/birds) -> Grinch revives
+    for (let s = 0; s < 400 && target.status === 'knocked_out'; s++) {
+      session.timeRemaining = 90;
+      session.sleighHealth = SLEIGH.maxHealth;
+      session.collisions = 0;
+      sleigh.invulnTimer = 1;
       stepGameplay(session, sleigh, houses, birds, idle(), 0.08, {}, () => 0.5, grinch, false);
     }
-    assert.equal(grinch.status, 'active');
-    assert.equal(grinch.hp, GRINCH.maxHp);
+    assert.equal(target.status, 'active');
+    assert.equal(target.hp, GRINCH.maxHp);
   });
 });

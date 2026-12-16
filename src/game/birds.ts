@@ -42,10 +42,10 @@ export function resetBirds(b: BirdManagerState) {
   b.nextId = 1;
 }
 
-/** Difficulty tier (0: first minute, 1: second minute, 2: final minute). Based strictly on elapsed seconds. */
+/** Difficulty tier (0: first 30s, 1: 30-60s, 2: final 30s+). Based strictly on elapsed seconds. */
 export function getDifficultyTier(elapsedSeconds: number): 0 | 1 | 2 {
-  if (elapsedSeconds < 60) return 0;
-  if (elapsedSeconds < 120) return 1;
+  if (elapsedSeconds < 30) return 0;
+  if (elapsedSeconds < 60) return 1;
   return 2;
 }
 

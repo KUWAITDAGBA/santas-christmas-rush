@@ -1,7 +1,23 @@
-import { GRINCH, SLEIGH, WORLD } from '../config';
+import { GRINCH, WORLD } from '../config';
 import type { HouseTarget } from './village';
 
 export type GrinchStatus = 'active' | 'knocked_out';
+
+export type GrinchUnit = {
+  id: number;
+  homeX: number;
+  homeZ: number;
+  x: number;
+  z: number;
+  yaw: number;
+  hp: number;
+  status: GrinchStatus;
+  knockoutTimer: number;
+  fireTimer: number;
+  walkPhase: number;
+  hitFlashTimer: number;
+  recoilTimer: number;
+};
 
 export type GrinchShot = {
   id: number;
@@ -27,54 +43,51 @@ export type PlayerRock = {
   life: number;
 };
 
-export type GrinchState = {
-  x: number;
-  z: number;
-  yaw: number;
-  hp: number;
-  status: GrinchStatus;
-  knockoutTimer: number;
-  fireTimer: number;
-  walkPhase: number;
-  hitFlashTimer: number;
-  recoilTimer: number;
+export type GrinchManagerState = {
+  units: GrinchUnit[];
   shots: GrinchShot[];
   rocks: PlayerRock[];
   nextId: number;
 };
 
-export function createGrinch(): GrinchState {
+const GRINCH_SPAWNS: Array<{ x: number; z: number; initialFire: number }> = [
+  { x: 0, z: -18, initialFire: 2.2 },
+  { x: -38, z: 18, initialFire: 3.1 },
+  { x: 38, z: 18, initialFire: 3.8 },
+];
+
+function makeUnit(id: number, x: number, z: number, initialFire: number): GrinchUnit {
   return {
-    x: 0,
-    z: -18,
+    id,
+    homeX: x,
+    homeZ: z,
+    x,
+    z,
     yaw: 0,
     hp: GRINCH.maxHp,
     status: 'active',
     knockoutTimer: 0,
-    fireTimer: 2.4,
-    walkPhase: 0,
+    fireTimer: initialFire,
+    walkPhase: id * 1.1,
     hitFlashTimer: 0,
     recoilTimer: 0,
-    shots: [],
-    rocks: [],
-    nextId: 1,
   };
 }
 
-export function resetGrinch(g: GrinchState) {
-  g.x = 0;
-  g.z = -18;
-  g.yaw = 0;
-  g.hp = GRINCH.maxHp;
-  g.status = 'active';
-  g.knockoutTimer = 0;
-  g.fireTimer = 2.4;
-  g.walkPhase = 0;
-  g.hitFlashTimer = 0;
-  g.recoilTimer = 0;
+export function createGrinch(): GrinchManagerState {
+  return {
+    units: GRINCH_SPAWNS.slice(0, GRINCH.count).map((s, idx) => makeUnit(idx + 1, s.x, s.z, s.initialFire)),
+    shots: [],
+    rocks: [],
+    nextId: 10,
+  };
+}
+
+export function resetGrinch(g: GrinchManagerState) {
+  g.units = GRINCH_SPAWNS.slice(0, GRINCH.count).map((s, idx) => makeUnit(idx + 1, s.x, s.z, s.initialFire));
   g.shots.length = 0;
   g.rocks.length = 0;
-  g.nextId = 1;
+  g.nextId = 10;
 }
 
 function insideHouseFootprint(x: number, z: number, houses: HouseTarget[]): boolean {
@@ -85,7 +98,7 @@ function insideHouseFootprint(x: number, z: number, houses: HouseTarget[]): bool
 }
 
 export function throwPlayerRock(
-  g: GrinchState,
+  g: GrinchManagerState,
   sleighPos: { x: number; y: number; z: number },
   sleighYaw: number,
   sleighVel: { x: number; z: number },
@@ -94,7 +107,6 @@ export function throwPlayerRock(
   const fwdX = -Math.sin(sleighYaw);
   const fwdZ = -Math.cos(sleighYaw);
 
-  // Estimate fall time to ground y=1.4 with initial downward velocity -6 m/s
   const vy0 = -6;
   const dropH = Math.max(2, startY - 1.4);
   const tFlight = (-vy0 + Math.sqrt(vy0 * vy0 + 2 * GRINCH.rockGravity * dropH)) / GRINCH.rockGravity;
@@ -102,15 +114,20 @@ export function throwPlayerRock(
   let vx = sleighVel.x * 0.55 + fwdX * 14;
   let vz = sleighVel.z * 0.55 + fwdZ * 14;
 
-  // Smart arcade aim assist when Grinch is active and within range so aerial rock drops feel crisp
-  if (g.status === 'active') {
-    const dx = g.x - sleighPos.x;
-    const dz = g.z - sleighPos.z;
-    const horizDist = Math.hypot(dx, dz);
-    if (horizDist <= 34) {
-      vx = dx / tFlight;
-      vz = dz / tFlight;
+  // Smart arcade aim assist toward nearest active Grinch within range
+  let bestDist = 36;
+  let targetUnit: GrinchUnit | null = null;
+  for (const u of g.units) {
+    if (u.status !== 'active') continue;
+    const d = Math.hypot(u.x - sleighPos.x, u.z - sleighPos.z);
+    if (d <= bestDist) {
+      bestDist = d;
+      targetUnit = u;
     }
+  }
+  if (targetUnit) {
+    vx = (targetUnit.x - sleighPos.x) / tFlight;
+    vz = (targetUnit.z - sleighPos.z) / tFlight;
   }
 
   g.rocks.push({
@@ -130,13 +147,13 @@ export function throwPlayerRock(
 export type GrinchStepResult = {
   fired: boolean;
   sleighHit: boolean;
-  rockHitGrinch: boolean;
+  hitUnit: GrinchUnit | null;
   knockedOut: boolean;
-  revived: boolean;
+  revivedCount: number;
 };
 
 export function stepGrinch(
-  g: GrinchState,
+  g: GrinchManagerState,
   sleighPos: { x: number; y: number; z: number },
   invulnTimer: number,
   dt: number,
@@ -146,66 +163,74 @@ export function stepGrinch(
   const res: GrinchStepResult = {
     fired: false,
     sleighHit: false,
-    rockHitGrinch: false,
+    hitUnit: null,
     knockedOut: false,
-    revived: false,
+    revivedCount: 0,
   };
 
-  if (g.hitFlashTimer > 0) g.hitFlashTimer = Math.max(0, g.hitFlashTimer - clampedDt);
-  if (g.recoilTimer > 0) g.recoilTimer = Math.max(0, g.recoilTimer - clampedDt);
+  for (const u of g.units) {
+    if (u.hitFlashTimer > 0) u.hitFlashTimer = Math.max(0, u.hitFlashTimer - clampedDt);
+    if (u.recoilTimer > 0) u.recoilTimer = Math.max(0, u.recoilTimer - clampedDt);
 
-  // ---- Grinch State Machine ----
-  if (g.status === 'knocked_out') {
-    g.knockoutTimer = Math.max(0, g.knockoutTimer - clampedDt);
-    if (g.knockoutTimer <= 0) {
-      g.status = 'active';
-      g.hp = GRINCH.maxHp;
-      g.fireTimer = 1.8;
-      res.revived = true;
+    if (u.status === 'knocked_out') {
+      u.knockoutTimer = Math.max(0, u.knockoutTimer - clampedDt);
+      if (u.knockoutTimer <= 0) {
+        u.status = 'active';
+        u.hp = GRINCH.maxHp;
+        u.fireTimer = 1.6;
+        res.revivedCount += 1;
+      }
+      continue;
     }
-  } else {
-    const dx = sleighPos.x - g.x;
-    const dz = sleighPos.z - g.z;
-    const dist = Math.hypot(dx, dz) || 1;
-    g.yaw = Math.atan2(dx, dz);
 
-    // Move closer if far, hold position around ~16m so he stays easy to spot & target
-    if (dist > 16) {
+    // Patrol near home sector & track toward Santa when in range
+    const dx = sleighPos.x - u.x;
+    const dz = sleighPos.z - u.z;
+    const distToSanta = Math.hypot(dx, dz) || 1;
+    u.yaw = Math.atan2(dx, dz);
+
+    // Pull toward Santa if within 68m, otherwise orbit around home sector
+    const goalX = distToSanta < 68 ? sleighPos.x : u.homeX;
+    const goalZ = distToSanta < 68 ? sleighPos.z : u.homeZ;
+    const gdx = goalX - u.x;
+    const gdz = goalZ - u.z;
+    const gDist = Math.hypot(gdx, gdz);
+    const stopRadius = distToSanta < 68 ? 16 : 4;
+
+    if (gDist > stopRadius) {
       const step = GRINCH.moveSpeed * clampedDt;
-      const nx = g.x + (dx / dist) * step;
-      const nz = g.z + (dz / dist) * step;
+      const nx = u.x + (gdx / gDist) * step;
+      const nz = u.z + (gdz / gDist) * step;
       const limit = WORLD.playHalfExtent - 10;
       if (!insideHouseFootprint(nx, nz, houses) && Math.abs(nx) < limit && Math.abs(nz) < limit) {
-        g.x = nx;
-        g.z = nz;
-      } else if (!insideHouseFootprint(nx, g.z, houses) && Math.abs(nx) < limit) {
-        g.x = nx;
-      } else if (!insideHouseFootprint(g.x, nz, houses) && Math.abs(nz) < limit) {
-        g.z = nz;
+        u.x = nx;
+        u.z = nz;
+      } else if (!insideHouseFootprint(nx, u.z, houses) && Math.abs(nx) < limit) {
+        u.x = nx;
+      } else if (!insideHouseFootprint(u.x, nz, houses) && Math.abs(nz) < limit) {
+        u.z = nz;
       }
-      g.walkPhase += clampedDt * 8.5;
+      u.walkPhase += clampedDt * 8.5;
     }
 
-    // Shoot upward at Santa's sleigh
-    g.fireTimer -= clampedDt;
-    if (g.fireTimer <= 0) {
-      g.fireTimer = GRINCH.fireInterval;
-      g.recoilTimer = 0.25;
-      const sy = 2.4;
-      const tx = sleighPos.x - g.x;
-      const ty = sleighPos.y - sy;
-      const tz = sleighPos.z - g.z;
-      const d3 = Math.hypot(tx, ty, tz) || 1;
-      if (d3 < 130) {
+    // Shoot upward at Santa's sleigh when within range
+    u.fireTimer -= clampedDt;
+    if (u.fireTimer <= 0) {
+      u.fireTimer = GRINCH.fireInterval;
+      if (distToSanta < 82) {
+        u.recoilTimer = 0.25;
+        const sy = 2.4;
+        const ty = sleighPos.y - sy;
+        const d3 = Math.hypot(dx, ty, dz) || 1;
         g.shots.push({
           id: g.nextId++,
-          x: g.x,
+          x: u.x,
           y: sy,
-          z: g.z,
-          vx: (tx / d3) * GRINCH.shotSpeed,
+          z: u.z,
+          vx: (dx / d3) * GRINCH.shotSpeed,
           vy: (ty / d3) * GRINCH.shotSpeed,
-          vz: (tz / d3) * GRINCH.shotSpeed,
-          life: 4.5,
+          vz: (dz / d3) * GRINCH.shotSpeed,
+          life: 4.0,
         });
         res.fired = true;
       }
@@ -245,17 +270,23 @@ export function stepGrinch(
     r.rotX += clampedDt * 9;
     r.rotY += clampedDt * 6;
 
-    if (g.status === 'active' && r.y <= 4.0) {
-      const distToGrinch = Math.hypot(r.x - g.x, r.z - g.z);
-      if (distToGrinch <= GRINCH.rockHitRadius) {
+    if (r.y <= 4.0) {
+      let struck: GrinchUnit | null = null;
+      for (const u of g.units) {
+        if (u.status !== 'active') continue;
+        if (Math.hypot(r.x - u.x, r.z - u.z) <= GRINCH.rockHitRadius) {
+          struck = u;
+          break;
+        }
+      }
+      if (struck) {
         g.rocks.splice(i, 1);
-        g.hp = Math.max(0, g.hp - 1);
-        g.hitFlashTimer = 0.55;
-        res.rockHitGrinch = true;
-        if (g.hp <= 0) {
-          g.status = 'knocked_out';
-          g.knockoutTimer = GRINCH.knockoutSeconds;
-          g.shots.length = 0;
+        struck.hp = Math.max(0, struck.hp - 1);
+        struck.hitFlashTimer = 0.55;
+        res.hitUnit = struck;
+        if (struck.hp <= 0) {
+          struck.status = 'knocked_out';
+          struck.knockoutTimer = GRINCH.knockoutSeconds;
           res.knockedOut = true;
         }
         continue;

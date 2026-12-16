@@ -53,30 +53,31 @@ export const SLEIGH = {
 };
 
 export const GRINCH = {
+  count: 3,
   maxHp: 2,
-  /** Knockout duration when hit by 2 rocks (seconds — 2 minutes). */
-  knockoutSeconds: 120,
+  /** Knockout duration when hit by 2 rocks (seconds). */
+  knockoutSeconds: 25,
   /** Ground patrol / chase speed (m/s). */
-  moveSpeed: 7.5,
+  moveSpeed: 7.2,
   /** Seconds between Grinch shots. */
-  fireInterval: 2.8,
+  fireInterval: 3.1,
   /** Speed of Grinch shot toward Santa (m/s). */
-  shotSpeed: 28,
-  shotDamage: 25,
+  shotSpeed: 26,
+  shotDamage: 20,
   shotHitRadius: 2.35,
-  /** Rock throw cooldown (s), gravity, and hit radius against Grinch. */
-  rockCooldown: 0.4,
+  /** Rock throw cooldown (s), gravity, and hit radius against a Grinch. */
+  rockCooldown: 0.35,
   rockGravity: 34,
-  rockHitRadius: 3.8,
+  rockHitRadius: 4.0,
   knockoutBonusPoints: 250,
 };
 
 export const TIMER = {
-  initialSeconds: 180,
-  deliveryBonusSeconds: 5,
-  birdPenaltySeconds: 10,
+  initialSeconds: 90,
+  deliveryBonusSeconds: 4,
+  birdPenaltySeconds: 8,
   maxCollisions: 5,
-  orangeThreshold: 30,
+  orangeThreshold: 25,
   redThreshold: 10,
 };
 
@@ -92,17 +93,17 @@ export const SCORING = {
 };
 
 export const BIRDS = {
-  /** Maximum active birds per minute tier (0-60s, 60-120s, 120s+). */
-  maxCountByTier: [7, 13, 21] as [number, number, number],
-  /** Spawn interval (s) per minute tier. */
+  /** Maximum active birds per 30s difficulty tier (0-30s, 30-60s, 60s+). */
+  maxCountByTier: [6, 12, 18] as [number, number, number],
+  /** Spawn interval (s) per tier. */
   spawnIntervalByTier: [2.2, 1.35, 0.85] as [number, number, number],
-  /** Speed range (m/s) per minute tier. */
+  /** Speed range (m/s) per tier. */
   speedRangeByTier: [
     [9, 13.5],
     [13, 18.5],
     [17, 24],
   ] as [[number, number], [number, number], [number, number]],
-  /** Flock probability per minute tier. */
+  /** Flock probability per tier. */
   flockChanceByTier: [0.15, 0.42, 0.65] as [number, number, number],
   hitRadius: 1.05,
 };

@@ -49,12 +49,15 @@ export function Hud({ touch }: { touch: boolean }) {
         replenishBarEl.current.style.width = `${pct}%`;
       }
       if (grinchEl.current) {
-        if (grinch.status === 'knocked_out') {
-          grinchEl.current.textContent = t(Text.hud.grinchKnockedOut, { time: formatTimer(grinch.knockoutTimer) });
+        const activeCount = grinch.units.filter((u) => u.status === 'active').length;
+        const totalCount = grinch.units.length;
+        if (activeCount === 0) {
+          const minKo = Math.min(...grinch.units.map((u) => u.knockoutTimer));
+          grinchEl.current.textContent = t(Text.hud.grinchAllKO, { time: formatTimer(minKo) });
           grinchEl.current.className =
             'mt-1 rounded-full border border-emerald-300/50 bg-emerald-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-emerald-200 sm:text-xs';
         } else {
-          grinchEl.current.textContent = t(Text.hud.grinchActive, { hp: grinch.hp, max: GRINCH.maxHp });
+          grinchEl.current.textContent = t(Text.hud.grinchActive, { active: activeCount, total: totalCount });
           grinchEl.current.className =
             'mt-1 rounded-full border border-lime-300/50 bg-lime-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs';
         }
@@ -135,7 +138,7 @@ export function Hud({ touch }: { touch: boolean }) {
             ref={grinchEl}
             className="mt-1 rounded-full border border-lime-300/50 bg-lime-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs"
           >
-            {t(Text.hud.grinchActive, { hp: grinch.hp, max: GRINCH.maxHp })}
+            {t(Text.hud.grinchActive, { active: GRINCH.count, total: GRINCH.count })}
           </div>
           {game.targetHouseId !== null && game.phase === 'playing' && (
             <div className="mt-1.5 rounded-full border border-emerald-300/60 bg-emerald-600/85 px-2.5 py-0.5 font-festive text-[10px] font-bold tracking-wider text-white shadow-lg sm:mt-2 sm:px-3.5 sm:py-1 sm:text-xs">

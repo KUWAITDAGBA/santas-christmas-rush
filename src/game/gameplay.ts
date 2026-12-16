@@ -1,6 +1,6 @@
 import { GRINCH, SCORING, SLEIGH, TIMER } from '../config';
 import { stepBirds, resetBirds, type BirdManagerState } from './birds';
-import { resetGrinch, stepGrinch, throwPlayerRock, type GrinchState } from './grinch';
+import { resetGrinch, stepGrinch, throwPlayerRock, type GrinchManagerState } from './grinch';
 import { Text, formatTimer, t } from './locale';
 import { resetSleigh, stepSleigh, stepSleighCrash, stepSleighMenuAutopilot, type SleighInput, type SleighState } from './sleigh';
 import { resetHouses, type HouseTarget } from './village';
@@ -130,7 +130,7 @@ export function resetSessionForPlay(
   sleigh: SleighState,
   houses: HouseTarget[],
   birds: BirdManagerState,
-  grinch?: GrinchState,
+  grinch?: GrinchManagerState,
 ) {
   resetSleigh(sleigh);
   resetHouses(houses);
@@ -226,7 +226,7 @@ export function stepGameplay(
   dt: number,
   audio: AudioEvents = {},
   rand: () => number = Math.random,
-  grinch?: GrinchState,
+  grinch?: GrinchManagerState,
   throwRock = false,
 ): boolean {
   const clampedDt = Math.min(dt, 0.08);
@@ -493,26 +493,33 @@ export function stepGameplay(
     }
   }
 
-  // Grinch ground enemy, shots & player rock hits
+  // Grinch ground enemies, shots & player rock hits
   if (grinch && session.phase === 'playing') {
     const gr = stepGrinch(grinch, sleigh.pos, sleigh.invulnTimer, clampedDt, houses);
     if (gr.fired) audio.onGrinchShoot?.();
-    if (gr.revived) {
+    if (gr.revivedCount > 0) {
       pushToast(session, 'danger', Text.events.grinchRevived);
       uiDirty = true;
     }
-    if (gr.rockHitGrinch) {
-      spawnBurst(session, grinch.x, 2.2, grinch.z, gr.knockedOut ? 28 : 14, false, rand);
+    if (gr.hitUnit) {
+      spawnBurst(session, gr.hitUnit.x, 2.2, gr.hitUnit.z, gr.knockedOut ? 28 : 14, false, rand);
       audio.onGrinchHit?.(gr.knockedOut);
       if (gr.knockedOut) {
         session.score += GRINCH.knockoutBonusPoints;
         if (session.score > session.bestScore) session.bestScore = session.score;
-        pushToast(session, 'success', t(Text.events.grinchKnockedOut, { points: GRINCH.knockoutBonusPoints }));
+        pushToast(
+          session,
+          'success',
+          t(Text.events.grinchKnockedOut, {
+            seconds: GRINCH.knockoutSeconds,
+            points: GRINCH.knockoutBonusPoints,
+          }),
+        );
       } else {
         pushToast(
           session,
           'success',
-          t(Text.events.grinchRockHit, { hp: grinch.hp, max: GRINCH.maxHp }),
+          t(Text.events.grinchRockHit, { hp: gr.hitUnit.hp, max: GRINCH.maxHp }),
         );
       }
       uiDirty = true;
