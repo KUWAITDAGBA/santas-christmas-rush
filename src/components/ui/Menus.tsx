@@ -17,7 +17,14 @@ import {
   startNextLevel,
   subscribeUI,
 } from '../../game/state';
-import { OUTFIT_UPGRADES, ROCK_UPGRADES, SLEIGH_UPGRADES } from '../../game/upgrades';
+import {
+  OUTFIT_UPGRADES,
+  ROCK_UPGRADES,
+  SLEIGH_UPGRADES,
+  getOutfitUpgrade,
+  getRockUpgrade,
+  getSleighUpgrade,
+} from '../../game/upgrades';
 
 type ShopTab = 'sleigh' | 'outfit' | 'rock';
 
@@ -52,74 +59,313 @@ export function GameMenus() {
     setPhase(phase);
   };
 
-  // ---- MAIN MENU ----
+  const openWorkshop = (tab: ShopTab = 'sleigh') => {
+    setShopTab(tab);
+    handlePhase('workshop');
+  };
+
+  // ---- MAIN MENU (Reference Hub Layout over Open Live 3D Village) ----
   if (game.phase === 'menu') {
+    const equippedSleigh = getSleighUpgrade(loadout.equippedSleigh);
+    const equippedOutfit = getOutfitUpgrade(loadout.equippedOutfit);
+    const equippedRock = getRockUpgrade(loadout.equippedRock);
+    const clearedCount = loadout.completedLevels.length;
+    const seasonPct = Math.max(12, Math.round((Math.max(1, clearedCount) / LEVELS.length) * 100));
+    const sleighTier = SLEIGH_UPGRADES.findIndex((s) => s.id === equippedSleigh.id) + 1;
+    const rockTier = ROCK_UPGRADES.findIndex((r) => r.id === equippedRock.id) + 1;
+
     return (
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-gradient-to-b from-slate-950/35 via-transparent to-slate-950/70 p-4">
-        <div className="flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-300/50 bg-slate-950/80 p-6 text-center text-white shadow-2xl backdrop-blur-md">
-          <div className="mb-1 flex w-full items-center justify-between text-xs font-bold">
-            <span className="rounded-full border border-sky-300/40 bg-sky-500/20 px-3 py-1 text-sky-200">
-              {activeLevel.badge} · {levelTitle}
-            </span>
-            <span className="rounded-full border border-amber-300/45 bg-amber-500/20 px-3 py-1 text-amber-200">
-              🪙 {t(Text.menu.coinsLabel, { coins: loadout.coins })}
-            </span>
-          </div>
-
-          <div className="mt-2 text-3xl" aria-hidden="true">
-            🎅 🛷 🎄
-          </div>
-          <h1 className="font-festive text-3xl font-bold tracking-wide text-amber-300 drop-shadow sm:text-4xl">
-            {Text.menu.title}
-          </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-slate-200">{Text.menu.subtitle}</p>
-
-          {game.bestScore > 0 && (
-            <div className="mt-3 rounded-full border border-amber-300/40 bg-amber-500/20 px-4 py-1 font-festive text-sm font-bold text-amber-200">
-              {t(Text.menu.bestScore, { score: game.bestScore })}
+      <div className="pointer-events-none fixed inset-0 z-40 flex flex-col justify-between">
+        {/* TOP HUD HEADER + SEASON BANNER */}
+        <div className="pointer-events-auto mx-auto flex w-full max-w-2xl flex-col gap-2.5 px-3 pt-3 sm:px-5 sm:pt-4">
+          {/* Top Row: Profile Ribbon (Left) + Realms/Coins/Sound (Right) */}
+          <div className="flex items-center justify-between gap-2">
+            {/* Profile Pill */}
+            <div className="flex items-center gap-2 rounded-2xl border-[2.5px] border-indigo-950 bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-600 py-1 pl-1.5 pr-3.5 text-white shadow-[0_4px_0_#1e1b4b]">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-indigo-950 bg-rose-500 text-lg shadow-inner">
+                🎅
+              </div>
+              <div className="leading-tight">
+                <div className="font-festive text-xs font-bold tracking-wide text-white sm:text-sm">
+                  {Text.menu.profileName}
+                </div>
+                <div className="flex items-center gap-1 font-festive text-[11px] font-bold text-amber-300">
+                  <span>⭐</span>
+                  <span>{game.bestScore}</span>
+                </div>
+              </div>
             </div>
-          )}
 
-          <div className="mt-5 flex w-full flex-col gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleStart(activeLevel.id)}
-              className="w-full rounded-2xl border-2 border-amber-200/70 bg-gradient-to-r from-red-600 to-rose-500 py-3.5 font-festive text-lg font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]"
-            >
-              {t(Text.menu.startGame, { level: levelTitle })}
-            </button>
-
-            <div className="grid grid-cols-2 gap-2.5">
+            {/* Resource Pills + Sound Gear */}
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => handlePhase('levels')}
-                className="rounded-2xl border border-sky-300/40 bg-sky-900/50 py-3 font-festive text-sm font-bold text-sky-100 transition hover:bg-sky-800/60 active:scale-[0.98]"
+                className="flex items-center gap-1 rounded-xl border-[2.5px] border-indigo-950 bg-slate-900/90 px-2.5 py-1.5 font-festive text-xs font-bold text-sky-200 shadow-[0_3px_0_#0f172a] transition hover:brightness-110"
               >
-                🗺️ {t(Text.menu.selectLevel, { count: LEVELS.length })}
+                <span>🗺️</span>
+                <span>{clearedCount}/{LEVELS.length}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openWorkshop('sleigh')}
+                className="flex items-center gap-1.5 rounded-xl border-[2.5px] border-indigo-950 bg-slate-900/90 py-1 pl-2 pr-1 text-xs font-bold text-white shadow-[0_3px_0_#0f172a] transition hover:brightness-110"
+              >
+                <span className="text-amber-300">🪙</span>
+                <span className="font-festive">{loadout.coins}</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-lime-500 text-xs font-black text-indigo-950">
+                  +
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  sound.unlock();
+                  sound.toggleMute();
+                }}
+                aria-label={muted ? Text.menu.soundOff : Text.menu.soundOn}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border-[2.5px] border-indigo-950 bg-gradient-to-b from-violet-400 to-purple-600 text-base text-white shadow-[0_3px_0_#1e1b4b] transition hover:brightness-110 active:translate-y-0.5"
+              >
+                {muted ? '🔇' : '🔊'}
+              </button>
+            </div>
+          </div>
+
+          {/* Season / Level Progress Banner */}
+          <button
+            type="button"
+            onClick={() => handlePhase('levels')}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border-[3px] border-white bg-gradient-to-r from-indigo-900/92 via-slate-900/92 to-emerald-950/92 px-3.5 py-2 text-left shadow-[0_5px_0_#1e1b4b,0_10px_24px_rgba(0,0,0,0.4)] transition hover:brightness-110 sm:px-5 sm:py-2.5"
+          >
+            <div className="min-w-0">
+              <div className="text-arcade-stroke font-festive text-base font-black tracking-wide text-amber-300 sm:text-xl">
+                {Text.menu.seasonTitle}
+              </div>
+              <div className="truncate font-festive text-[11px] font-bold text-sky-100 sm:text-xs">
+                {Text.menu.title} · {levelTitle}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="relative h-5 w-24 overflow-hidden rounded-full border-2 border-indigo-950 bg-slate-950/90 p-0.5 sm:w-32">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-400 to-yellow-300"
+                  style={{ width: `${seasonPct}%` }}
+                />
+              </div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-indigo-950 bg-gradient-to-b from-sky-400 to-blue-600 font-festive text-xs font-black text-white shadow">
+                {activeLevel.badge}
+              </span>
+            </div>
+          </button>
+
+          {/* Compact Side Action Chips below Banner */}
+          <div className="flex items-start justify-between">
+            <button
+              type="button"
+              onClick={() => handlePhase('levels')}
+              className="flex flex-col items-center gap-0.5 transition hover:scale-105"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full border-[2.5px] border-indigo-950 bg-gradient-to-b from-sky-400 to-indigo-700 text-xl shadow-[0_4px_0_#1e1b4b]">
+                🗺️
+              </span>
+              <span className="text-arcade-stroke font-festive text-[10px] font-black tracking-wide text-white">
+                {Text.menu.missionsChip}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handlePhase('howto')}
+              className="flex flex-col items-center gap-0.5 transition hover:scale-105"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full border-[2.5px] border-indigo-950 bg-gradient-to-b from-amber-300 to-orange-600 text-xl shadow-[0_4px_0_#1e1b4b]">
+                📖
+              </span>
+              <span className="text-arcade-stroke font-festive text-[10px] font-black tracking-wide text-white">
+                {Text.menu.guideChip}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* CENTER 3D VILLAGE REMAINS COMPLETELY OPEN & ANIMATED */}
+
+        {/* LOWER FLOATING TOWN ACTIONS + LOADOUT DECK + WHITE NAV BAR */}
+        <div className="pointer-events-auto flex w-full flex-col items-center">
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-2.5 px-3 pb-2.5 sm:px-5">
+            {/* Side Rock Power Badge + Floating Center Upgrade/Level Pills */}
+            <div className="flex items-end justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => openWorkshop('rock')}
+                className="flex flex-col items-center rounded-2xl border-[2.5px] border-indigo-950 bg-amber-50/95 px-2.5 py-1.5 text-indigo-950 shadow-[0_4px_0_#1e1b4b] transition hover:scale-105"
+              >
+                <span className="font-festive text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+                  {Text.workshop.tabRock}
+                </span>
+                <div className="flex items-center gap-1 font-festive text-xs font-black">
+                  <span
+                    className="inline-block h-3.5 w-3.5 rounded-full border border-indigo-950"
+                    style={{ backgroundColor: equippedRock.color }}
+                  />
+                  <span>LVL {rockTier}</span>
+                </div>
+                <span className="mt-0.5 rounded-md bg-lime-500 px-1.5 py-0.5 font-festive text-[10px] font-black text-indigo-950">
+                  {equippedRock.damage} DMG
+                </span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openWorkshop('sleigh')}
+                  className="rounded-xl border-[2.5px] border-indigo-950 bg-gradient-to-b from-lime-400 to-green-600 px-3.5 py-1.5 font-festive text-xs font-black tracking-wide text-white shadow-[0_4px_0_#14532d] transition hover:brightness-110 active:translate-y-0.5 sm:text-sm"
+                >
+                  🔧 {Text.menu.upgradeCta}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePhase('levels')}
+                  className="rounded-xl border-[2.5px] border-indigo-950 bg-white/95 px-3 py-1.5 font-festive text-xs font-black text-indigo-950 shadow-[0_4px_0_#1e1b4b] transition hover:bg-sky-50 active:translate-y-0.5 sm:text-sm"
+                >
+                  {activeLevel.badge} · {levelTitle}
+                </button>
+              </div>
+            </div>
+
+            {/* Bottom Loadout Deck + Centered PLAY / FLY Button (Reference Match!) */}
+            <div className="flex items-end justify-center gap-1.5 sm:gap-2.5">
+              {/* Slot 1: Sleigh */}
+              <button
+                type="button"
+                onClick={() => openWorkshop('sleigh')}
+                className="relative flex h-16 w-14 flex-col items-center justify-center rounded-2xl border-[2.5px] border-indigo-950 bg-white/95 p-1 shadow-[0_4px_0_#1e1b4b] transition hover:-translate-y-0.5 sm:h-20 sm:w-20"
+              >
+                <span className="absolute -top-2 right-1 rounded-md border border-indigo-950 bg-amber-300 px-1 font-festive text-[10px] font-black text-indigo-950">
+                  L{sleighTier}
+                </span>
+                <span
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-indigo-950 text-lg shadow-inner sm:h-10 sm:w-10"
+                  style={{ backgroundColor: equippedSleigh.hullColor }}
+                >
+                  🛷
+                </span>
+                <span className="mt-0.5 font-festive text-[10px] font-bold text-indigo-950 sm:text-xs">
+                  {Text.workshop.tabSleigh}
+                </span>
+              </button>
+
+              {/* Slot 2: Santa Cloth */}
+              <button
+                type="button"
+                onClick={() => openWorkshop('outfit')}
+                className="relative flex h-16 w-14 flex-col items-center justify-center rounded-2xl border-[2.5px] border-indigo-950 bg-white/95 p-1 shadow-[0_4px_0_#1e1b4b] transition hover:-translate-y-0.5 sm:h-20 sm:w-20"
+              >
+                <span
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-indigo-950 text-lg shadow-inner sm:h-10 sm:w-10"
+                  style={{ backgroundColor: equippedOutfit.coatColor }}
+                >
+                  🎅
+                </span>
+                <span className="mt-0.5 font-festive text-[10px] font-bold text-indigo-950 sm:text-xs">
+                  {Text.workshop.tabOutfit}
+                </span>
+              </button>
+
+              {/* Center Hero Launch CTA Button (BATTLE / FLY NOW match) */}
+              <button
+                type="button"
+                aria-label={t(Text.menu.startGame, { level: levelTitle })}
+                onClick={() => handleStart(activeLevel.id)}
+                className="animate-hub-cta flex h-20 min-w-[126px] flex-col items-center justify-center rounded-[26px] border-[3px] border-indigo-950 bg-gradient-to-b from-lime-400 via-green-500 to-emerald-600 px-5 text-white shadow-[0_6px_0_#14532d,0_14px_26px_rgba(0,0,0,0.45)] transition hover:brightness-110 active:translate-y-1 sm:h-24 sm:min-w-[164px] sm:px-7"
+              >
+                <span className="text-2xl drop-shadow sm:text-3xl" aria-hidden="true">
+                  🛷✨
+                </span>
+                <span className="text-arcade-stroke font-festive text-base font-black tracking-wider sm:text-xl">
+                  {Text.menu.playCta}
+                </span>
+              </button>
+
+              {/* Slot 3: Rock */}
+              <button
+                type="button"
+                onClick={() => openWorkshop('rock')}
+                className="relative flex h-16 w-14 flex-col items-center justify-center rounded-2xl border-[2.5px] border-indigo-950 bg-white/95 p-1 shadow-[0_4px_0_#1e1b4b] transition hover:-translate-y-0.5 sm:h-20 sm:w-20"
+              >
+                <span className="absolute -top-2 right-1 rounded-md border border-indigo-950 bg-sky-300 px-1 font-festive text-[10px] font-black text-indigo-950">
+                  {equippedRock.damage}x
+                </span>
+                <span
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-indigo-950 text-lg shadow-inner sm:h-10 sm:w-10"
+                  style={{ backgroundColor: equippedRock.color }}
+                >
+                  🪨
+                </span>
+                <span className="mt-0.5 font-festive text-[10px] font-bold text-indigo-950 sm:text-xs">
+                  {Text.workshop.tabRock}
+                </span>
+              </button>
+
+              {/* Slot 4: Level / Boss Realm */}
+              <button
+                type="button"
+                onClick={() => handlePhase('levels')}
+                className="relative flex h-16 w-14 flex-col items-center justify-center rounded-2xl border-[2.5px] border-indigo-950 bg-white/95 p-1 shadow-[0_4px_0_#1e1b4b] transition hover:-translate-y-0.5 sm:h-20 sm:w-20"
+              >
+                <span className="absolute -top-2 right-1 rounded-md border border-indigo-950 bg-rose-500 px-1 font-festive text-[10px] font-black text-white">
+                  {activeLevel.badge}
+                </span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-indigo-950 bg-indigo-900 text-lg sm:h-10 sm:w-10">
+                  {activeLevel.isBossLevel ? '👑' : '🎄'}
+                </span>
+                <span className="mt-0.5 font-festive text-[10px] font-bold text-indigo-950 sm:text-xs">
+                  Levels
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Crisp Light Bottom Nav Strip (matching Reference Bottom Dock) */}
+          <div className="w-full border-t-[3px] border-indigo-950/20 bg-slate-100/95 px-2 py-1.5 backdrop-blur-md">
+            <div className="mx-auto grid max-w-2xl grid-cols-4 gap-1.5">
+              <button
+                type="button"
+                onClick={() => openWorkshop('sleigh')}
+                className="flex flex-col items-center rounded-xl py-1 font-festive text-[11px] font-bold text-indigo-950 transition hover:bg-indigo-100"
+              >
+                <span className="text-lg">🏪</span>
+                <span>{Text.menu.workshop}</span>
               </button>
               <button
                 type="button"
-                onClick={() => handlePhase('workshop')}
-                className="rounded-2xl border border-amber-300/45 bg-amber-900/50 py-3 font-festive text-sm font-bold text-amber-100 transition hover:bg-amber-800/60 active:scale-[0.98]"
+                onClick={() => handlePhase('levels')}
+                className="flex flex-col items-center rounded-xl py-1 font-festive text-[11px] font-bold text-indigo-950 transition hover:bg-indigo-100"
               >
-                🔧 {Text.menu.workshop}
+                <span className="text-lg">🗺️</span>
+                <span>{t(Text.menu.selectLevel, { count: LEVELS.length })}</span>
               </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => handlePhase('howto')}
-                className="rounded-2xl border border-white/25 bg-white/10 py-2.5 font-festive text-sm font-bold text-white transition hover:bg-white/20"
+                className="flex flex-col items-center rounded-xl py-1 font-festive text-[11px] font-bold text-indigo-950 transition hover:bg-indigo-100"
               >
-                {Text.menu.howToPlay}
+                <span className="text-lg">📖</span>
+                <span>{Text.menu.howToPlay}</span>
               </button>
               <button
                 type="button"
-                onClick={() => sound.toggleMute()}
-                className="rounded-2xl border border-emerald-300/35 bg-emerald-900/50 py-2.5 font-festive text-sm font-bold text-emerald-100 transition hover:bg-emerald-800/60"
+                onClick={() => {
+                  sound.unlock();
+                  sound.toggleMute();
+                }}
+                className="flex flex-col items-center rounded-xl py-1 font-festive text-[11px] font-bold text-indigo-950 transition hover:bg-indigo-100"
               >
-                {muted ? Text.menu.soundOff : Text.menu.soundOn}
+                <span className="text-lg">{muted ? '🔇' : '🔊'}</span>
+                <span>{muted ? Text.menu.soundOff : Text.menu.soundOn}</span>
               </button>
             </div>
           </div>

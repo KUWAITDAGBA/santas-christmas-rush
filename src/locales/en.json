@@ -2,12 +2,25 @@
   "meta": {
     "title": "Santa's Christmas Rush"
   },
+  "loading": {
+    "badge": "North Pole Dispatch",
+    "step1": "Harnessing Reindeer...",
+    "step2": "Loading Winter Realms...",
+    "step3": "Packing Christmas Gifts...",
+    "step4": "Ready for Takeoff!"
+  },
   "menu": {
     "title": "SANTA'S CHRISTMAS RUSH",
     "subtitle": "Fly across 4 winter realms, deliver presents to every glowing rooftop, defeat all villains with rocks, and beat the Giant Cookie King Boss!",
+    "profileName": "Santa",
+    "seasonTitle": "WINTER SEASON",
+    "playCta": "FLY NOW",
+    "upgradeCta": "UPGRADE",
+    "missionsChip": "REALMS",
+    "guideChip": "GUIDE",
     "startGame": "Fly Now: {level}",
     "selectLevel": "Levels & Boss ({count})",
-    "workshop": "Workshop & Upgrades",
+    "workshop": "Workshop",
     "howToPlay": "How to Play",
     "soundOn": "Sound: ON",
     "soundOff": "Sound: OFF",

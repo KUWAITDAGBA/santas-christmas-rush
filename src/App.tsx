@@ -9,6 +9,7 @@ import { PresentsAndEffects } from './components/r3f/Presents';
 import { SantaSleigh } from './components/r3f/SantaSleigh';
 import { World } from './components/r3f/World';
 import { Hud } from './components/ui/Hud';
+import { LoadingSplash } from './components/ui/LoadingSplash';
 import { GameMenus } from './components/ui/Menus';
 import { MobileControls, useIsTouch } from './components/ui/MobileControls';
 import { LazyPhysics } from './physics/LazyPhysics';
@@ -32,6 +33,7 @@ export default function App() {
       <Hud touch={touch} />
       <MobileControls touch={touch} />
       <GameMenus />
+      <LoadingSplash />
     </div>
   );
 }

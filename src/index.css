@@ -19,3 +19,61 @@
 .animate-timer-pulse {
   animation: timer-pulse 0.8s ease-in-out infinite;
 }
+
+@keyframes sleigh-glide {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(3deg);
+  }
+}
+
+.animate-sleigh-glide {
+  animation: sleigh-glide 1.2s ease-in-out infinite;
+}
+
+@keyframes splash-snow {
+  0% {
+    transform: translateY(-12vh) translateX(0px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(108vh) translateX(18px);
+    opacity: 0;
+  }
+}
+
+.animate-splash-snow {
+  animation: splash-snow linear infinite;
+}
+
+@keyframes hub-cta-float {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.025);
+  }
+}
+
+.animate-hub-cta {
+  animation: hub-cta-float 2.2s ease-in-out infinite;
+}
+
+.text-arcade-stroke {
+  text-shadow:
+    0 2px 0 #1e1b4b,
+    0 -1px 0 #1e1b4b,
+    2px 0 0 #1e1b4b,
+    -2px 0 0 #1e1b4b,
+    0 4px 8px rgba(0, 0, 0, 0.55);
+}
