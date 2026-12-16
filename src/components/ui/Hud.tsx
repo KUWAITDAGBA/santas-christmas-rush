@@ -10,7 +10,7 @@ const VILLAIN_NAMES: Record<EnemyKind, string> = {
   grinch: 'Grinch',
   scrooge: 'Scrooge',
   cookie: 'Cookie Monster',
-  boss: 'Mega-Grinch King',
+  boss: 'Cookie King Boss',
 };
 
 export function Hud({ touch }: { touch: boolean }) {
@@ -66,8 +66,7 @@ export function Hud({ touch }: { touch: boolean }) {
         if (totalCount === 0) {
           grinchEl.current.textContent = '';
         } else if (activeCount === 0) {
-          const minKo = Math.min(...nonBoss.map((u) => u.knockoutTimer));
-          grinchEl.current.textContent = t(Text.hud.grinchAllKO, { time: formatTimer(minKo) });
+          grinchEl.current.textContent = Text.hud.grinchAllKO;
           grinchEl.current.className =
             'mt-1 rounded-full border border-emerald-300/50 bg-emerald-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-emerald-200 sm:text-xs';
         } else {
@@ -227,31 +226,14 @@ export function Hud({ touch }: { touch: boolean }) {
           )}
         </div>
 
-        {/* TOP RIGHT: Bird Collision Counter (0/5) + Sound Button */}
+        {/* TOP RIGHT: Remaining Villains Badge + Sound Button */}
         <div className="flex min-w-0 flex-col items-end gap-1.5 sm:gap-2">
-          <div className="rounded-2xl border border-red-300/35 bg-slate-950/75 px-2.5 py-1.5 text-right text-white shadow-xl backdrop-blur-md sm:px-3.5 sm:py-2.5">
-            <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-              <span aria-hidden="true" className="text-sm sm:text-base">🐦</span>
-              <span className="hidden text-[11px] font-bold uppercase tracking-wider text-red-200/85 sm:inline">
-                {Text.hud.collisionsLabel}
-              </span>
-              <span
-                className={`font-festive text-sm font-bold sm:text-lg ${
-                  game.collisions >= 4 ? 'text-red-400' : game.collisions >= 2 ? 'text-amber-300' : 'text-white'
-                }`}
-              >
-                {t(Text.hud.collisionsValue, { hits: game.collisions, max: TIMER.maxCollisions })}
-              </span>
+          <div className="rounded-2xl border border-amber-300/35 bg-slate-950/75 px-2.5 py-1.5 text-right text-white shadow-xl backdrop-blur-md sm:px-3.5 sm:py-2">
+            <div className="text-[9px] font-bold uppercase tracking-wider text-amber-200/80 sm:text-[11px]">
+              {Text.hud.villainsRemainingLabel}
             </div>
-            <div className="mt-1 flex justify-end gap-1 sm:mt-1.5 sm:gap-1.5">
-              {Array.from({ length: TIMER.maxCollisions }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-2 w-2.5 rounded-full transition-colors sm:h-2.5 sm:w-4 ${
-                    i < game.collisions ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]' : 'bg-white/20'
-                  }`}
-                />
-              ))}
+            <div className="font-festive text-sm font-bold text-emerald-300 sm:text-lg">
+              {grinch.units.filter((u) => u.status === 'defeated').length} / {grinch.units.length}
             </div>
           </div>
 

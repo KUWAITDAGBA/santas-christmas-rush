@@ -54,15 +54,15 @@ export const SLEIGH = {
 
 export const GRINCH = {
   count: 3,
-  maxHp: 2,
-  /** Knockout duration when hit by 2 rocks (seconds). */
+  maxHp: 3,
+  /** Knockout / defeat reward duration display (legacy fallback). */
   knockoutSeconds: 25,
   /** Ground patrol / chase speed (m/s). */
   moveSpeed: 7.2,
   /** Seconds between Grinch shots. */
   fireInterval: 3.1,
   /** Speed of Grinch shot toward Santa (m/s). */
-  shotSpeed: 26,
+  shotSpeed: 24,
   shotDamage: 20,
   shotHitRadius: 2.35,
   /** Rock throw cooldown (s), gravity, and hit radius against a Grinch. */

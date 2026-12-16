@@ -1,6 +1,6 @@
 import { ECONOMY, GRINCH, SCORING, SLEIGH, TIMER } from '../config';
-import { stepBirds, resetBirds, type BirdManagerState } from './birds';
-import { resetGrinch, stepGrinch, throwPlayerRock, type GrinchManagerState } from './grinch';
+import { resetBirds, type BirdManagerState } from './birds';
+import { areAllVillainsDefeated, resetGrinch, stepGrinch, throwPlayerRock, type GrinchManagerState } from './grinch';
 import { getLevelConfig, type LevelConfig } from './levels';
 import { Text, formatTimer, t } from './locale';
 import { resetPickups, stepPickups, type SkyPickup } from './pickups';
@@ -265,13 +265,14 @@ function stepToasts(session: GameSession, dt: number) {
 function checkLevelVictory(
   session: GameSession,
   houses: HouseTarget[],
+  grinch: GrinchManagerState | undefined,
   level: LevelConfig | undefined,
   loadout: PlayerLoadout | undefined,
   audio: AudioEvents,
 ): boolean {
   const allHousesDone = session.deliveredCount >= houses.length;
-  const bossDone = !session.isBossLevel || session.bossDefeated;
-  if (!allHousesDone || !bossDone) return false;
+  const allVillainsDown = !grinch || areAllVillainsDefeated(grinch);
+  if (!allHousesDone || !allVillainsDown) return false;
 
   const clearBonus = SCORING.allDeliveredBonus + (level ? (level.id - 1) * 150 : 0);
   session.score += clearBonus;
@@ -575,8 +576,11 @@ export function stepGameplay(
         }
 
         if (session.deliveredCount >= houses.length) {
-          if (!checkLevelVictory(session, houses, level, loadout, audio) && session.isBossLevel && !session.bossDefeated) {
-            pushToast(session, 'danger', Text.events.finishBossNow);
+          if (!checkLevelVictory(session, houses, grinch, level, loadout, audio)) {
+            const rem = grinch ? grinch.units.filter((u) => u.status !== 'defeated').length : 0;
+            if (rem > 0) {
+              pushToast(session, 'danger', t(Text.events.defeatRemainingVillains, { count: rem }));
+            }
           }
         }
         uiDirty = true;
@@ -584,68 +588,12 @@ export function stepGameplay(
     }
   }
 
-  // Birds & collisions
-  const birdStep = stepBirds(
-    birds,
-    sleigh.pos,
-    sleigh.invulnTimer,
-    session.elapsedTime,
-    clampedDt,
-    rand,
-    level
-      ? { speedMult: level.birdSpeedMult, spawnMult: level.birdSpawnMult, maxBonus: level.maxBirdsBonus }
-      : {},
-  );
-  if (birdStep.chirped) audio.onBirdChirp?.();
+  // Birds removed per player request — keep sky clean for sleigh combat and gift drops!
 
-  if (birdStep.collided) {
-    session.collisions += 1;
-    session.streak = 0;
-    session.timeRemaining = Math.max(0, session.timeRemaining - TIMER.birdPenaltySeconds);
-    sleigh.invulnTimer = SLEIGH.invulnSeconds + outfitUp.invulnBonus;
-    sleigh.hitReactTimer = 0.9;
-    session.shakeTimer = 0.35;
-    audio.onBirdHit?.();
-    spawnBurst(session, sleigh.pos.x, sleigh.pos.y, sleigh.pos.z, 14, false, rand);
-
-    if (session.collisions >= TIMER.maxCollisions) {
-      session.phase = 'crashing';
-      sleigh.crashVelY = -2;
-      sleigh.crashRoll = 0;
-      sleigh.crashPitch = 0;
-      sleigh.crashTimer = 0;
-      sleigh.crashImpacted = false;
-      pushToast(session, 'crash', Text.events.crashIncoming);
-      audio.onCrashStart?.();
-      uiDirty = true;
-    } else {
-      pushToast(
-        session,
-        'danger',
-        t(Text.events.birdHit, {
-          seconds: TIMER.birdPenaltySeconds,
-          hits: session.collisions,
-          max: TIMER.maxCollisions,
-        }),
-      );
-      if (session.timeRemaining <= 0) {
-        session.phase = 'gameover';
-        session.endReason = 'timeout';
-        if (session.score > session.bestScore) session.bestScore = session.score;
-        audio.onGameOver?.();
-      }
-      uiDirty = true;
-    }
-  }
-
-  // Grinch ground enemies, Boss, shots & player rock hits
+  // Grinch ground enemies, Cookie King Boss, shots & player rock hits
   if (grinch && session.phase === 'playing') {
     const gr = stepGrinch(grinch, sleigh.pos, sleigh.invulnTimer, clampedDt, houses, level, rand);
     if (gr.fired) audio.onGrinchShoot?.();
-    if (gr.revivedCount > 0) {
-      pushToast(session, 'danger', Text.events.grinchRevived);
-      uiDirty = true;
-    }
 
     const bossUnit = grinch.units.find((u) => u.isBoss);
     if (bossUnit && bossUnit.hp !== session.bossHp) {
@@ -665,7 +613,7 @@ export function stepGameplay(
       }
       audio.onGrinchHit?.(true);
       session.shakeTimer = 0.45;
-      if (!checkLevelVictory(session, houses, level, loadout, audio)) {
+      if (!checkLevelVictory(session, houses, grinch, level, loadout, audio)) {
         pushToast(session, 'success', Text.events.bossDefeated);
       }
       uiDirty = true;
@@ -685,14 +633,15 @@ export function stepGameplay(
         session.coinsEarned += ECONOMY.coinPerGrinchKO;
         if (loadout) loadout.coins += ECONOMY.coinPerGrinchKO;
         if (session.score > session.bestScore) session.bestScore = session.score;
-        pushToast(
-          session,
-          'success',
-          t(Text.events.grinchKnockedOut, {
-            seconds: Math.round(gr.hitUnit.knockoutTimer),
-            points: GRINCH.knockoutBonusPoints,
-          }),
-        );
+        if (!checkLevelVictory(session, houses, grinch, level, loadout, audio)) {
+          pushToast(
+            session,
+            'success',
+            t(Text.events.grinchDefeated, {
+              points: GRINCH.knockoutBonusPoints,
+            }),
+          );
+        }
       } else {
         pushToast(
           session,

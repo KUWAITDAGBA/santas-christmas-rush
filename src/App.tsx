@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CAMERA, PHYSICS_DEMO } from './config';
 import { bindKeyboard } from './game/input';
-import { Birds } from './components/r3f/Birds';
 import { ChaseCamera } from './components/r3f/ChaseCamera';
 import { Grinch } from './components/r3f/Grinch';
 import { Pickups } from './components/r3f/Pickups';
@@ -24,7 +23,6 @@ export default function App() {
       <Canvas shadows dpr={[1, 2]} camera={{ fov: CAMERA.fov, near: 0.5, far: CAMERA.far, position: [0, 26, 60] }}>
         <World />
         <SantaSleigh />
-        <Birds />
         <Grinch />
         <Pickups />
         <PresentsAndEffects />

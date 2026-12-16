@@ -8,6 +8,7 @@ import {
   buyOrEquipSleigh,
   game,
   getActiveLevel,
+  grinch,
   houses,
   loadout,
   selectLevel,
@@ -421,7 +422,6 @@ export function GameMenus() {
               <ul className="mt-1.5 space-y-1.5">
                 <li>🎁 {Text.howToPlay.ruleDelivery}</li>
                 <li>🪙 {Text.howToPlay.ruleBonus}</li>
-                <li>🐦 {Text.howToPlay.ruleBirds}</li>
                 <li>👹 {Text.howToPlay.ruleGrinch}</li>
                 <li>💥 {Text.howToPlay.ruleCrash}</li>
               </ul>
@@ -491,8 +491,8 @@ export function GameMenus() {
           />
           <StatBox label={Text.gameOver.bestStreak} value={String(game.bestStreak)} />
           <StatBox
-            label={Text.gameOver.totalCollisions}
-            value={t(Text.hud.collisionsValue, { hits: game.collisions, max: 5 })}
+            label={Text.gameOver.villainsDefeated}
+            value={`${grinch.units.filter((u) => u.status === 'defeated').length} / ${grinch.units.length}`}
           />
           <StatBox label={Text.gameOver.timeRemaining} value={formatTimer(game.timeRemaining)} />
         </div>

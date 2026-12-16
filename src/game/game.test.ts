@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BIRDS, GRINCH, SCORING, SLEIGH, TIMER, WORLD } from '../config.ts';
-import { createBirds, getDifficultyTier } from './birds.ts';
+import { GRINCH, SCORING, SLEIGH, TIMER, WORLD } from '../config.ts';
+import { createBirds } from './birds.ts';
 import { createGameSession, resetSessionForPlay, stepGameplay } from './gameplay.ts';
 import { createGrinch, getAimTarget, lockClosestTarget, stepGrinch, throwPlayerRock, toggleAimTarget } from './grinch.ts';
 import { getLevelConfig, LEVELS } from './levels.ts';
@@ -32,7 +32,6 @@ describe('sleigh flight and bounds', () => {
     for (let i = 0; i < 30; i++) stepSleigh(sleigh, { ...idle(), moveZ: 1 }, 1 / 30, houses);
     assert.ok(sleigh.pos.z < startZ);
 
-    // Turning left (-moveX) increases yaw and moves along -X when flying forward
     const yawBefore = sleigh.yaw;
     for (let i = 0; i < 20; i++) stepSleigh(sleigh, { ...idle(), moveX: -1, moveZ: 1 }, 1 / 30, houses);
     assert.ok(sleigh.yaw > yawBefore);
@@ -45,73 +44,23 @@ describe('sleigh flight and bounds', () => {
   });
 });
 
-describe('birds & progressive difficulty', () => {
-  it('scales difficulty tiers strictly by elapsed seconds', () => {
-    assert.equal(getDifficultyTier(0), 0);
-    assert.equal(getDifficultyTier(29.9), 0);
-    assert.equal(getDifficultyTier(30), 1);
-    assert.equal(getDifficultyTier(59.9), 1);
-    assert.equal(getDifficultyTier(60), 2);
-    assert.ok(BIRDS.maxCountByTier[2] > BIRDS.maxCountByTier[0]);
-  });
-
-  it('registers only 1 collision during invulnerability window', () => {
+describe('birds removed', () => {
+  it('keeps skies clear with zero bird spawns or collisions', () => {
     const houses = createHouses();
     const sleigh = createSleigh();
     const birds = createBirds();
     const session = createGameSession();
     resetSessionForPlay(session, sleigh, houses, birds);
-
-    birds.birds.push({
-      id: 99,
-      pos: { x: sleigh.pos.x, y: sleigh.pos.y, z: sleigh.pos.z },
-      dirX: 1,
-      dirZ: 0,
-      yaw: 0,
-      speed: 0,
-      baseY: sleigh.pos.y,
-      waveAmp: 0,
-      waveFreq: 0,
-      wavePhase: 0,
-      flapPhase: 0,
-      color: '#d93d3d',
-      bellyColor: '#ffe7cc',
-      scale: 1,
-      scattered: false,
-      scatterTimer: 0,
-    });
-    birds.birds.push({
-      id: 100,
-      pos: { x: sleigh.pos.x, y: sleigh.pos.y, z: sleigh.pos.z },
-      dirX: 1,
-      dirZ: 0,
-      yaw: 0,
-      speed: 0,
-      baseY: sleigh.pos.y,
-      waveAmp: 0,
-      waveFreq: 0,
-      wavePhase: 0,
-      flapPhase: 0,
-      color: '#3b82f6',
-      bellyColor: '#e6f2ff',
-      scale: 1,
-      scattered: false,
-      scatterTimer: 0,
-    });
-
-    stepGameplay(session, sleigh, houses, birds, idle(), 0.016, {}, () => 0.5);
-    assert.equal(session.collisions, 1);
-    assert.ok(sleigh.invulnTimer > 1.0);
-    assert.ok(session.timeRemaining <= TIMER.initialSeconds - TIMER.birdPenaltySeconds);
-
-    // Second frame immediately after: still invulnerable, second overlapping bird must NOT count
-    stepGameplay(session, sleigh, houses, birds, idle(), 0.016, {}, () => 0.5);
-    assert.equal(session.collisions, 1);
+    for (let i = 0; i < 60; i++) {
+      stepGameplay(session, sleigh, houses, birds, idle(), 0.05, {}, () => 0.5);
+    }
+    assert.equal(birds.birds.length, 0);
+    assert.equal(session.collisions, 0);
   });
 });
 
-describe('automatic gift delivery, scoring, crash & restart', () => {
-  it('delivers once per house, awards points, perfect bonus, streak bonus, and +5s', () => {
+describe('automatic gift delivery, scoring, and restart', () => {
+  it('delivers once per house, awards points, perfect bonus, streak bonus, and +4s', () => {
     const houses = createHouses();
     const sleigh = createSleigh();
     const birds = createBirds();
@@ -123,7 +72,6 @@ describe('automatic gift delivery, scoring, crash & restart', () => {
       sleigh.pos.x = target.x;
       sleigh.pos.z = target.z;
       sleigh.pos.y = target.roofY + 5;
-      // Clear cooldown & step until present lands
       session.dropCooldownTimer = 0;
       for (let f = 0; f < 45; f++) {
         stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5);
@@ -133,65 +81,13 @@ describe('automatic gift delivery, scoring, crash & restart', () => {
 
     assert.equal(session.deliveredCount, 3);
     assert.equal(session.bestStreak, 3);
-    // 3 * (100 + 50 perfect) + 50 streak bonus = 500
     assert.equal(session.score, 3 * (SCORING.deliveryPoints + SCORING.perfectPoints) + SCORING.streakPoints);
     assert.ok(session.timeRemaining > TIMER.initialSeconds);
   });
-
-  it('triggers crash sequence on 5th collision and resets cleanly on replay', () => {
-    const houses = createHouses();
-    const sleigh = createSleigh();
-    const birds = createBirds();
-    const session = createGameSession();
-    resetSessionForPlay(session, sleigh, houses, birds);
-
-    for (let hit = 1; hit <= TIMER.maxCollisions; hit++) {
-      sleigh.invulnTimer = 0;
-      birds.birds.push({
-        id: 200 + hit,
-        pos: { x: sleigh.pos.x, y: sleigh.pos.y, z: sleigh.pos.z },
-        dirX: 1,
-        dirZ: 0,
-        yaw: 0,
-        speed: 0,
-        baseY: sleigh.pos.y,
-        waveAmp: 0,
-        waveFreq: 0,
-        wavePhase: 0,
-        flapPhase: 0,
-        color: '#d93d3d',
-        bellyColor: '#ffe7cc',
-        scale: 1,
-        scattered: false,
-        scatterTimer: 0,
-      });
-      stepGameplay(session, sleigh, houses, birds, idle(), 0.016, {}, () => 0.5);
-    }
-
-    assert.equal(session.collisions, 5);
-    assert.equal(session.phase, 'crashing');
-
-    // Step until sleigh hits snow
-    for (let f = 0; f < 240 && session.phase === 'crashing'; f++) {
-      stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5);
-    }
-    assert.equal(session.phase, 'gameover');
-    assert.equal(session.endReason, 'crash');
-
-    // Restart resets everything
-    resetSessionForPlay(session, sleigh, houses, birds);
-    assert.equal(session.phase, 'playing');
-    assert.equal(session.collisions, 0);
-    assert.equal(session.score, 0);
-    assert.equal(session.sleighHealth, SLEIGH.maxHealth);
-    assert.equal(session.deliveredCount, 0);
-    assert.equal(session.timeRemaining, TIMER.initialSeconds);
-    assert.equal(formatTimer(session.timeRemaining), '01:30');
-  });
 });
 
-describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
-  it('spawns multiple Grinches, reduces sleigh health when shots hit, and crashes at 0 HP', () => {
+describe('Grinch villains, 3-rock defeat, and sleigh health', () => {
+  it('reduces sleigh health when shots hit and crashes at 0 HP', () => {
     const houses = createHouses();
     const sleigh = createSleigh();
     const birds = createBirds();
@@ -200,7 +96,6 @@ describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
     resetSessionForPlay(session, sleigh, houses, birds, grinch);
 
     assert.equal(grinch.units.length, GRINCH.count);
-    assert.ok(grinch.units.length > 1);
 
     const hitsNeeded = Math.ceil(SLEIGH.maxHealth / GRINCH.shotDamage);
     for (let i = 0; i < hitsNeeded; i++) {
@@ -222,56 +117,52 @@ describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
 
     assert.equal(session.sleighHealth, 0);
     assert.equal(session.phase, 'crashing');
+
+    for (let f = 0; f < 240 && session.phase === 'crashing'; f++) {
+      stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5);
+    }
+    assert.equal(session.phase, 'gameover');
+    assert.equal(session.endReason, 'crash');
+
+    resetSessionForPlay(session, sleigh, houses, birds, grinch);
+    assert.equal(session.phase, 'playing');
+    assert.equal(session.sleighHealth, SLEIGH.maxHealth);
+    assert.equal(formatTimer(session.timeRemaining), '01:30');
   });
 
-  it('requires two rocks to knock out a Grinch for 25 seconds, then revives him', () => {
-    const houses = createHouses();
+  it('requires three rocks to permanently defeat each Grinch', () => {
+    const lvl1 = getLevelConfig(1);
+    const houses = createHouses(lvl1.houseCount, lvl1.theme);
     const sleigh = createSleigh();
     const birds = createBirds();
-    const grinch = createGrinch();
+    const grinch = createGrinch(lvl1);
     const session = createGameSession();
-    resetSessionForPlay(session, sleigh, houses, birds, grinch);
+    resetSessionForPlay(session, sleigh, houses, birds, grinch, lvl1);
 
     const target = grinch.units[0];
-    sleigh.pos.x = target.x;
-    sleigh.pos.z = target.z + 6;
-    sleigh.pos.y = 10;
+    assert.equal(target.hp, 3);
 
-    // 1st rock hit -> HP drops 2 -> 1 (still active)
-    stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, true);
-    for (let f = 0; f < 60 && grinch.rocks.length > 0; f++) {
-      stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, false);
+    for (let hit = 1; hit <= 3; hit++) {
+      session.rockCooldownTimer = 0;
+      sleigh.pos.x = target.x;
+      sleigh.pos.z = target.z + 6;
+      sleigh.pos.y = 10;
+      stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, true, lvl1);
+      for (let f = 0; f < 60 && grinch.rocks.length > 0; f++) {
+        stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, false, lvl1);
+      }
+      assert.equal(target.hp, 3 - hit);
+      if (hit < 3) {
+        assert.equal(target.status, 'active');
+      } else {
+        assert.equal(target.status, 'defeated');
+      }
     }
-    assert.equal(target.hp, 1);
-    assert.equal(target.status, 'active');
-
-    // 2nd rock hit -> knocked out for 25s + bonus points
-    session.rockCooldownTimer = 0;
-    sleigh.pos.x = target.x;
-    sleigh.pos.z = target.z + 6;
-    stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, true);
-    for (let f = 0; f < 60 && grinch.rocks.length > 0; f++) {
-      stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, false);
-    }
-    assert.equal(target.hp, 0);
-    assert.equal(target.status, 'knocked_out');
-    assert.ok(target.knockoutTimer > GRINCH.knockoutSeconds - 2);
     assert.ok(session.score >= GRINCH.knockoutBonusPoints);
-
-    // Advance 25s (keeping sleigh alive from other Grinches/birds) -> Grinch revives
-    for (let s = 0; s < 400 && target.status === 'knocked_out'; s++) {
-      session.timeRemaining = 90;
-      session.sleighHealth = SLEIGH.maxHealth;
-      session.collisions = 0;
-      sleigh.invulnTimer = 1;
-      stepGameplay(session, sleigh, houses, birds, idle(), 0.08, {}, () => 0.5, grinch, false);
-    }
-    assert.equal(target.status, 'active');
-    assert.equal(target.hp, GRINCH.maxHp);
   });
 });
 
-describe('movable Grinches, levels, boss fight, and upgrades', () => {
+describe('movable Grinches, Cookie King boss, levels, and upgrades', () => {
   it('moves patrolling Grinches widely across the map, aims rocks at any locked villain, and toggles to closest', () => {
     const houses = createHouses();
     const grinch = createGrinch(getLevelConfig(2));
@@ -283,7 +174,6 @@ describe('movable Grinches, levels, boss fight, and upgrades', () => {
     }
     assert.ok(Math.hypot(unit.x - startX, unit.z - startZ) > 15);
 
-    // Closest target lock works across any distance and toggles cleanly
     const farSleigh = { x: 80, y: 15, z: 80 };
     const closest = getAimTarget(grinch, farSleigh);
     assert.ok(closest);
@@ -292,7 +182,6 @@ describe('movable Grinches, levels, boss fight, and upgrades', () => {
     const back = lockClosestTarget(grinch, farSleigh);
     assert.equal(back?.id, closest.id);
 
-    // Guided rock hits the targeted moving villain even from afar
     const targetBeforeHp = closest.hp;
     throwPlayerRock(grinch, farSleigh, 0, { x: 0, z: 0 });
     for (let f = 0; f < 100 && grinch.rocks.length > 0; f++) {
@@ -312,13 +201,11 @@ describe('movable Grinches, levels, boss fight, and upgrades', () => {
     assert.ok(l3Units.some((u) => u.kind === 'scrooge'));
     assert.ok(l3Units.some((u) => u.kind === 'cookie'));
 
-    const shapes = new Set(
-      LEVELS.map((l) => createHouses(l.houseCount, l.theme)[0].roofShape),
-    );
+    const shapes = new Set(LEVELS.map((l) => createHouses(l.houseCount, l.theme)[0].roofShape));
     assert.equal(shapes.size, 4);
   });
 
-  it('requires defeating Mega-Grinch Boss in addition to delivering beacons on Boss Level 4', () => {
+  it('requires delivering all gifts AND defeating ALL villains including Cookie King Boss to clear a level', () => {
     const bossLevel = getLevelConfig(4);
     assert.equal(bossLevel.isBossLevel, true);
 
@@ -348,7 +235,7 @@ describe('movable Grinches, levels, boss fight, and upgrades', () => {
     assert.equal(getRockUpgrade('meteor').damage, 3);
     assert.ok(getOutfitUpgrade('royal').scoreMult > 1.4);
 
-    // Deliver all 6 beacons while boss is still alive -> game must NOT end yet
+    // Deliver all 8 beacons while villains remain alive -> level must NOT finish yet!
     for (const h of houses) {
       sleigh.pos.x = h.x;
       sleigh.pos.z = h.z;
@@ -361,18 +248,21 @@ describe('movable Grinches, levels, boss fight, and upgrades', () => {
     }
     assert.equal(session.phase, 'playing');
 
-    // Throw upgraded Meteor rocks until Boss is defeated -> victory!
-    while (!session.bossDefeated && session.phase === 'playing') {
+    // Defeat all ground villains + Giant Cookie King Boss -> level clears cleanly!
+    while (session.phase === 'playing') {
+      const target = getAimTarget(grinch, sleigh.pos);
+      if (!target) break;
       session.rockCooldownTimer = 0;
-      sleigh.pos.x = bossUnit.x;
-      sleigh.pos.z = bossUnit.z + 6;
+      sleigh.pos.x = target.x;
+      sleigh.pos.z = target.z + 6;
       sleigh.pos.y = 10;
       stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, true, bossLevel, loadout);
-      for (let f = 0; f < 60 && grinch.rocks.length > 0; f++) {
+      for (let f = 0; f < 60 && grinch.rocks.length > 0 && session.phase === 'playing'; f++) {
         stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, false, bossLevel, loadout);
       }
     }
     assert.equal(session.bossDefeated, true);
+    assert.ok(grinch.units.every((u) => u.status === 'defeated'));
     assert.equal(session.phase, 'gameover');
     assert.equal(session.endReason, 'complete');
   });

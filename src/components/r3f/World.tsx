@@ -148,9 +148,9 @@ function MoonAndSky({ level }: { level: LevelConfig }) {
         <mesh ref={auroraRef} position={[0, 74, -120]} rotation={[0.32, 0, 0]}>
           <torusGeometry args={[95, 5.5, 8, 48, Math.PI]} />
           <meshBasicMaterial
-            color={level.theme === 'alpine' ? '#2dd4bf' : level.theme === 'candy' ? '#f472b6' : '#ef4444'}
+            color={level.theme === 'alpine' ? '#5ea8a2' : level.theme === 'candy' ? '#ad7ba3' : '#b55b5b'}
             transparent
-            opacity={0.28}
+            opacity={0.14}
             depthWrite={false}
             fog={false}
           />
@@ -193,7 +193,7 @@ function ChimneySmoke({ position }: { position: [number, number, number] }) {
   );
 }
 
-const LIGHT_COLORS = ['#ff3b30', '#ffd60a', '#34c759', '#38bdf8'];
+const LIGHT_COLORS = ['#fde68a', '#fef3c7'];
 
 function House({ h }: { h: HouseTarget }) {
   const beaconRef = useRef<THREE.Group>(null);
@@ -383,19 +383,19 @@ function House({ h }: { h: HouseTarget }) {
       {[-h.width * 0.28, h.width * 0.28].map((wx, idx) => (
         <mesh key={`fw-${idx}`} position={[wx, h.wallHeight * 0.56, h.depth / 2 + 0.06]}>
           <boxGeometry args={[1.3, 1.2, 0.12]} />
-          <meshStandardMaterial color="#ffe382" emissive="#ffb703" emissiveIntensity={1.65} roughness={0.3} />
+          <meshStandardMaterial color="#f5d57a" emissive="#d99a26" emissiveIntensity={0.85} roughness={0.4} />
         </mesh>
       ))}
       {[-1, 1].map((side) => (
         <mesh key={`sw-${side}`} position={[side * (h.width / 2 + 0.06), h.wallHeight * 0.56, 0]}>
           <boxGeometry args={[0.12, 1.2, 1.4]} />
-          <meshStandardMaterial color="#ffe382" emissive="#ffb703" emissiveIntensity={1.55} roughness={0.3} />
+          <meshStandardMaterial color="#f5d57a" emissive="#d99a26" emissiveIntensity={0.8} roughness={0.4} />
         </mesh>
       ))}
       {(h.style === 'manor' || h.style === 'bakery') && (
         <mesh position={[0, h.wallHeight * 0.82, h.depth / 2 + 0.06]}>
           <circleGeometry args={[0.62, 16]} />
-          <meshStandardMaterial color="#ffe382" emissive="#ffb703" emissiveIntensity={1.8} />
+          <meshStandardMaterial color="#f5d57a" emissive="#d99a26" emissiveIntensity={0.9} />
         </mesh>
       )}
 
@@ -570,7 +570,7 @@ function TownSquare({ level }: { level: LevelConfig }) {
         <>
           <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={[18, 220]} />
-            <meshStandardMaterial color="#0ea5e9" emissive="#0369a1" emissiveIntensity={0.45} roughness={0.18} metalness={0.35} />
+            <meshStandardMaterial color="#3c7d9e" emissive="#1c4c66" emissiveIntensity={0.25} roughness={0.25} metalness={0.2} />
           </mesh>
           {[-42, 42].map((bz, idx) => (
             <group key={idx} position={[0, 0.25, bz]}>
@@ -624,12 +624,12 @@ function TownSquare({ level }: { level: LevelConfig }) {
           {[30, 62].map((rad, ri) => (
             <mesh key={ri} position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
               <ringGeometry args={[rad - 4.5, rad + 4.5, 48]} />
-              <meshStandardMaterial color={ri === 0 ? '#be185d' : '#db2777'} roughness={0.75} />
+              <meshStandardMaterial color={ri === 0 ? '#784862' : '#8a5571'} roughness={0.85} />
             </mesh>
           ))}
           <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <circleGeometry args={[16, 36]} />
-            <meshStandardMaterial color="#fbcfe8" roughness={0.65} />
+            <meshStandardMaterial color="#ccb3c2" roughness={0.75} />
           </mesh>
           {Array.from({ length: 6 }).map((_, ci) => {
             const a = (ci / 6) * Math.PI * 2;
@@ -637,38 +637,38 @@ function TownSquare({ level }: { level: LevelConfig }) {
               <group key={ci} position={[Math.cos(a) * 19, 0, Math.sin(a) * 19]}>
                 <mesh position={[0, 3.5, 0]} castShadow>
                   <cylinderGeometry args={[0.45, 0.45, 7, 10]} />
-                  <meshStandardMaterial color="#ffffff" roughness={0.4} />
+                  <meshStandardMaterial color="#ebe4e8" roughness={0.5} />
                 </mesh>
                 <mesh position={[0, 7.6, 0]} rotation={[Math.PI / 2, 0, 0]}>
                   <cylinderGeometry args={[2.1, 2.1, 0.65, 16]} />
-                  <meshStandardMaterial color={ci % 2 === 0 ? '#f43f5e' : '#38bdf8'} emissive={ci % 2 === 0 ? '#e11d48' : '#0284c7'} emissiveIntensity={0.45} />
+                  <meshStandardMaterial color={ci % 2 === 0 ? '#a85464' : '#588299'} roughness={0.55} />
                 </mesh>
               </group>
             );
           })}
-          {/* Candy Plaza Pink Star Tree */}
+          {/* Candy Plaza Soft Plum Star Tree */}
           <group position={[0, 0, 0]}>
             <mesh position={[0, 4.4, 0]} castShadow>
               <coneGeometry args={[4.4, 7.2, 10]} />
-              <meshStandardMaterial color="#ec4899" roughness={0.6} />
+              <meshStandardMaterial color="#8c4b6a" roughness={0.75} />
             </mesh>
             <mesh position={[0, 8.2, 0]} castShadow>
               <coneGeometry args={[2.8, 5.2, 10]} />
-              <meshStandardMaterial color="#f472b6" roughness={0.6} />
+              <meshStandardMaterial color="#a36281" roughness={0.75} />
             </mesh>
             <mesh ref={starRef} position={[0, 11.8, 0]}>
               <octahedronGeometry args={[1.15, 0]} />
-              <meshStandardMaterial color="#fde047" emissive="#facc15" emissiveIntensity={2.3} />
+              <meshStandardMaterial color="#e6c45c" emissive="#ba8c27" emissiveIntensity={1.1} />
             </mesh>
-            <pointLight position={[0, 11, 0]} color="#f472b6" intensity={22} distance={34} />
+            <pointLight position={[0, 11, 0]} color="#c99bb3" intensity={14} distance={28} />
           </group>
         </>
       ) : level.theme === 'boss' ? (
-        /* LEVEL 4 BOSS MAP: Volcanic Obsidian Caldera, Glowing Magma Moat Ring & Crumpit Spire */
+        /* LEVEL 4 BOSS MAP: Volcanic Caldera, Soft Magma Moat Ring & Crumpit Spire */
         <>
           <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[24, 30, 48]} />
-            <meshBasicMaterial color="#f97316" />
+            <meshBasicMaterial color="#b3653e" />
           </mesh>
           <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[54, 62, 48]} />

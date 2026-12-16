@@ -156,8 +156,7 @@ export function createGrinch(level?: LevelConfig): GrinchManagerState {
 
   const units = kinds.map((kind, idx) => {
     const slot = SPAWN_SLOTS[idx % SPAWN_SLOTS.length];
-    const hp = kind === 'grinch' ? GRINCH.maxHp : 3;
-    return makeUnit(idx + 1, kind, slot.x, slot.z, slot.initialFire, hp);
+    return makeUnit(idx + 1, kind, slot.x, slot.z, slot.initialFire, GRINCH.maxHp);
   });
 
   if (level?.isBossLevel) {
@@ -171,6 +170,10 @@ export function createGrinch(level?: LevelConfig): GrinchManagerState {
     nextId: 100,
     lockedTargetId: null,
   };
+}
+
+export function areAllVillainsDefeated(g: GrinchManagerState): boolean {
+  return g.units.every((u) => u.status === 'defeated');
 }
 
 export function resetGrinch(g: GrinchManagerState, level?: LevelConfig) {
@@ -457,43 +460,50 @@ export function stepGrinch(
     if (u.fireTimer <= 0) {
       if (u.isBoss) {
         const enraged = u.hp <= u.maxHp * 0.5;
-        u.fireTimer = bossFireInterval * (enraged ? 0.72 : 1);
-        if (distToSanta < 110) {
-          u.recoilTimer = 0.32;
-          const sy = 4.4;
+        u.fireTimer = bossFireInterval * (enraged ? 0.78 : 1);
+        if (distToSanta < 115) {
+          u.recoilTimer = 0.36;
+          // Giant Cookie Man shoots dodgeable boulders straight out of his giant mouth!
+          const fwdX = Math.sin(u.yaw);
+          const fwdZ = Math.cos(u.yaw);
+          const mx = u.x + fwdX * 1.65;
+          const mz = u.z + fwdZ * 1.65;
+          const sy = 6.1;
+          const mDx = sleighPos.x - mx;
+          const mDz = sleighPos.z - mz;
           const ty = sleighPos.y - sy;
-          const baseYaw = Math.atan2(dx, dz);
-          const spreadAngles = enraged ? [-0.26, -0.09, 0.09, 0.26] : [-0.2, 0, 0.2];
-          const horiz = Math.hypot(dx, dz) || 1;
+          const baseYaw = Math.atan2(mDx, mDz);
+          const spreadAngles = enraged ? [-0.18, 0, 0.18] : [-0.12, 0.12];
+          const horiz = Math.hypot(mDx, mDz) || 1;
           for (const a of spreadAngles) {
             const sdx = Math.sin(baseYaw + a) * horiz;
             const sdz = Math.cos(baseYaw + a) * horiz;
             const d3 = Math.hypot(sdx, ty, sdz) || 1;
-            const bSpd = shotSpeed * (enraged ? 1.16 : 1.05);
+            const bSpd = 26 * (enraged ? 1.1 : 1.0);
             g.shots.push({
               id: g.nextId++,
               shotKind: 'boss',
               isBossShot: true,
-              x: u.x,
+              x: mx,
               y: sy,
-              z: u.z,
+              z: mz,
               vx: (sdx / d3) * bSpd,
               vy: (ty / d3) * bSpd,
               vz: (sdz / d3) * bSpd,
-              life: 4.5,
+              life: 5.0,
             });
           }
           res.fired = true;
         }
       } else {
-        const kindInterval = u.kind === 'cookie' ? fireInterval * 0.78 : u.kind === 'scrooge' ? fireInterval * 0.85 : fireInterval;
+        const kindInterval = u.kind === 'cookie' ? fireInterval * 0.85 : u.kind === 'scrooge' ? fireInterval * 0.9 : fireInterval;
         u.fireTimer = kindInterval;
         if (distToSanta < 96) {
           u.recoilTimer = 0.25;
           const sy = 2.4;
           const ty = sleighPos.y - sy;
           const d3 = Math.hypot(dx, ty, dz) || 1;
-          const kSpd = shotSpeed * (u.kind === 'cookie' ? 1.14 : u.kind === 'scrooge' ? 1.08 : 1);
+          const kSpd = shotSpeed * (u.kind === 'cookie' ? 1.08 : u.kind === 'scrooge' ? 1.04 : 1);
           g.shots.push({
             id: g.nextId++,
             shotKind: u.kind,
@@ -543,12 +553,10 @@ export function stepGrinch(
     res.hitUnit = u;
     res.hitCount += 1;
     if (u.hp <= 0) {
+      u.status = 'defeated';
       if (u.isBoss) {
-        u.status = 'defeated';
         res.bossDefeated = true;
       } else {
-        u.status = 'knocked_out';
-        u.knockoutTimer = GRINCH.knockoutSeconds + r.stunExtraSeconds;
         res.knockedOut = true;
       }
       if (g.lockedTargetId === u.id) g.lockedTargetId = null;
