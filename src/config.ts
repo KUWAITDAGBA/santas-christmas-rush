@@ -92,6 +92,16 @@ export const SCORING = {
   allDeliveredBonus: 500,
 };
 
+export const ECONOMY = {
+  starterCoins: 120,
+  coinPerDelivery: 15,
+  coinPerPerfect: 10,
+  coinPerGrinchKO: 35,
+  coinPerBossHit: 12,
+  coinPerBossDefeat: 180,
+  coinPerPickup: 25,
+};
+
 export const BIRDS = {
   /** Maximum active birds per 30s difficulty tier (0-30s, 30-60s, 60s+). */
   maxCountByTier: [6, 12, 18] as [number, number, number],

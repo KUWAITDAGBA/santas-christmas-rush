@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { GRINCH, SLEIGH, TIMER } from '../../config';
+import { SLEIGH, TIMER } from '../../config';
 import { sound } from '../../game/audio';
 import { Text, formatTimer, t } from '../../game/locale';
-import { game, grinch, houses, sleigh, subscribeUI } from '../../game/state';
+import { game, getActiveLevel, grinch, houses, loadout, sleigh, subscribeUI } from '../../game/state';
+import { getSleighUpgrade } from '../../game/upgrades';
 
 export function Hud({ touch }: { touch: boolean }) {
   const timerEl = useRef<HTMLDivElement>(null);
@@ -21,7 +22,6 @@ export function Hud({ touch }: { touch: boolean }) {
     };
   }, []);
 
-  // Update smooth timer color/pulse + bars directly in DOM at 10 Hz without React re-renders
   useEffect(() => {
     const id = window.setInterval(() => {
       const el = timerEl.current;
@@ -38,21 +38,26 @@ export function Hud({ touch }: { touch: boolean }) {
         }
       }
       if (boostBarEl.current) {
-        const pct = Math.max(0, Math.min(100, (sleigh.boostEnergy / SLEIGH.boostMax) * 100));
+        const sleighUp = getSleighUpgrade(loadout.equippedSleigh);
+        const cap = SLEIGH.boostMax * sleighUp.boostMaxMult;
+        const pct = Math.max(0, Math.min(100, (sleigh.boostEnergy / cap) * 100));
         boostBarEl.current.style.width = `${pct}%`;
       }
       if (replenishBarEl.current) {
         const pct =
-          game.presentsCount >= SLEIGH.maxPresents
+          game.presentsCount >= game.maxPresents
             ? 100
             : Math.max(0, Math.min(100, (game.presentReplenishTimer / SLEIGH.replenishSeconds) * 100));
         replenishBarEl.current.style.width = `${pct}%`;
       }
       if (grinchEl.current) {
-        const activeCount = grinch.units.filter((u) => u.status === 'active').length;
-        const totalCount = grinch.units.length;
-        if (activeCount === 0) {
-          const minKo = Math.min(...grinch.units.map((u) => u.knockoutTimer));
+        const nonBoss = grinch.units.filter((u) => !u.isBoss);
+        const activeCount = nonBoss.filter((u) => u.status === 'active').length;
+        const totalCount = nonBoss.length;
+        if (totalCount === 0) {
+          grinchEl.current.textContent = '';
+        } else if (activeCount === 0) {
+          const minKo = Math.min(...nonBoss.map((u) => u.knockoutTimer));
           grinchEl.current.textContent = t(Text.hud.grinchAllKO, { time: formatTimer(minKo) });
           grinchEl.current.className =
             'mt-1 rounded-full border border-emerald-300/50 bg-emerald-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-emerald-200 sm:text-xs';
@@ -68,12 +73,23 @@ export function Hud({ touch }: { touch: boolean }) {
 
   if (game.phase !== 'playing' && game.phase !== 'crashing') return null;
 
+  const activeLevel = getActiveLevel();
+  const hpPct = Math.max(0, Math.min(100, (game.sleighHealth / Math.max(1, game.sleighMaxHealth)) * 100));
+  const bossPct = Math.max(0, Math.min(100, (game.bossHp / Math.max(1, game.bossMaxHp)) * 100));
+
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2 sm:p-4">
       {/* TOP BAR */}
       <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-        {/* TOP LEFT: Gifts Delivered + Score */}
+        {/* TOP LEFT: Level, Gifts, Score, Coins & Health */}
         <div className="flex min-w-0 flex-col gap-1 rounded-2xl border border-amber-300/35 bg-slate-950/75 px-2.5 py-1.5 text-white shadow-xl backdrop-blur-md sm:gap-1.5 sm:px-3.5 sm:py-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1 text-[10px] font-bold sm:text-xs">
+            <span className="text-sky-300">
+              {activeLevel.badge} · {Text.levels[activeLevel.nameKey]}
+            </span>
+            <span className="text-amber-300">🪙 {loadout.coins}</span>
+          </div>
+
           <div className="flex items-center gap-1.5 sm:gap-2">
             <span aria-hidden="true" className="text-sm sm:text-lg">🎁</span>
             <div>
@@ -85,6 +101,7 @@ export function Hud({ touch }: { touch: boolean }) {
               </div>
             </div>
           </div>
+
           <div className="flex items-center gap-1.5 border-t border-white/10 pt-1 sm:gap-2 sm:pt-1.5">
             <span aria-hidden="true" className="text-sm sm:text-base">⭐</span>
             <div className="flex items-baseline gap-1.5 sm:gap-2">
@@ -101,30 +118,31 @@ export function Hud({ touch }: { touch: boolean }) {
               )}
             </div>
           </div>
+
           {/* Sleigh Health Bar */}
           <div className="border-t border-white/10 pt-1 sm:pt-1.5">
             <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wider sm:text-[11px]">
               <span className="text-rose-200/90">{Text.hud.healthLabel}</span>
               <span
                 className={`font-festive ${
-                  game.sleighHealth <= 25 ? 'text-red-400' : game.sleighHealth <= 50 ? 'text-amber-300' : 'text-emerald-300'
+                  hpPct <= 25 ? 'text-red-400' : hpPct <= 50 ? 'text-amber-300' : 'text-emerald-300'
                 }`}
               >
-                {t(Text.hud.healthValue, { hp: game.sleighHealth })}
+                {t(Text.hud.healthValue, { hp: game.sleighHealth, max: game.sleighMaxHealth })}
               </span>
             </div>
             <div className="mt-0.5 h-2 w-full overflow-hidden rounded-full bg-white/15">
               <div
                 className={`h-full transition-all duration-150 ${
-                  game.sleighHealth <= 25 ? 'bg-red-500' : game.sleighHealth <= 50 ? 'bg-amber-400' : 'bg-emerald-400'
+                  hpPct <= 25 ? 'bg-red-500' : hpPct <= 50 ? 'bg-amber-400' : 'bg-emerald-400'
                 }`}
-                style={{ width: `${Math.max(0, Math.min(100, (game.sleighHealth / SLEIGH.maxHealth) * 100))}%` }}
+                style={{ width: `${hpPct}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* TOP CENTER: Large Countdown Timer + Grinch Status + Drop Zone indicator */}
+        {/* TOP CENTER: Timer + Boss HP + Grinch Status + Drop Zone */}
         <div className="flex shrink-0 flex-col items-center">
           <div className="rounded-2xl border-2 border-amber-300/45 bg-slate-950/80 px-3 py-1.5 shadow-2xl backdrop-blur-md sm:px-5 sm:py-2">
             <div
@@ -134,12 +152,30 @@ export function Hud({ touch }: { touch: boolean }) {
               {formatTimer(game.timeRemaining)}
             </div>
           </div>
+
+          {game.isBossLevel && (
+            <div className="mt-1.5 w-44 rounded-xl border border-red-400/60 bg-red-950/85 px-2.5 py-1 shadow-xl backdrop-blur-md sm:w-56">
+              <div className="flex items-center justify-between text-[10px] font-bold text-red-200">
+                <span>👑 {Text.hud.bossLabel}</span>
+                <span>
+                  {game.bossDefeated
+                    ? Text.hud.bossDefeatedBadge
+                    : t(Text.hud.bossValue, { hp: game.bossHp, max: game.bossMaxHp })}
+                </span>
+              </div>
+              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-black/50">
+                <div className="h-full bg-gradient-to-r from-red-500 to-amber-400 transition-all duration-150" style={{ width: `${bossPct}%` }} />
+              </div>
+            </div>
+          )}
+
           <div
             ref={grinchEl}
             className="mt-1 rounded-full border border-lime-300/50 bg-lime-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs"
           >
-            {t(Text.hud.grinchActive, { active: GRINCH.count, total: GRINCH.count })}
+            {t(Text.hud.grinchActive, { active: activeLevel.grinchCount, total: activeLevel.grinchCount })}
           </div>
+
           {game.targetHouseId !== null && game.phase === 'playing' && (
             <div className="mt-1.5 rounded-full border border-emerald-300/60 bg-emerald-600/85 px-2.5 py-0.5 font-festive text-[10px] font-bold tracking-wider text-white shadow-lg sm:mt-2 sm:px-3.5 sm:py-1 sm:text-xs">
               {Text.hud.dropZoneReady}
@@ -205,7 +241,7 @@ export function Hud({ touch }: { touch: boolean }) {
         ))}
       </div>
 
-      {/* BOTTOM BAR: Sleigh Presents Indicator + Boost Gauge + Hints */}
+      {/* BOTTOM BAR */}
       <div className={`flex flex-col items-center gap-1.5 ${touch ? 'mb-36 sm:mb-32' : ''}`}>
         <div className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl border border-amber-300/35 bg-slate-950/75 px-3 py-1.5 text-white shadow-xl backdrop-blur-md sm:px-4 sm:py-2">
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -213,7 +249,7 @@ export function Hud({ touch }: { touch: boolean }) {
               {Text.hud.presentsLabel}
             </span>
             <div className="flex items-center gap-0.5 sm:gap-1">
-              {Array.from({ length: SLEIGH.maxPresents }).map((_, i) => (
+              {Array.from({ length: game.maxPresents }).map((_, i) => (
                 <span
                   key={i}
                   aria-hidden="true"

@@ -64,7 +64,7 @@ export function createSleigh(): SleighState {
   };
 }
 
-export function resetSleigh(s: SleighState) {
+export function resetSleigh(s: SleighState, boostMax = SLEIGH.boostMax) {
   const [x, y, z] = SLEIGH.spawn;
   s.pos.x = x;
   s.pos.y = y;
@@ -77,7 +77,7 @@ export function resetSleigh(s: SleighState) {
   s.pitch = 0;
   s.bank = 0;
   s.boosting = false;
-  s.boostEnergy = SLEIGH.boostMax;
+  s.boostEnergy = boostMax;
   s.invulnTimer = 0;
   s.hitReactTimer = 0;
   s.elfThrowTimer = 0;
@@ -108,8 +108,17 @@ function clamp(v: number, lo: number, hi: number): number {
  * - W / Up (+moveZ) always moves forward along the sleigh heading
  * - S / Down (-moveZ) moves backward
  */
-export function stepSleigh(s: SleighState, input: SleighInput, dt: number, houses: HouseTarget[]) {
+export function stepSleigh(
+  s: SleighState,
+  input: SleighInput,
+  dt: number,
+  houses: HouseTarget[],
+  speedMult = 1,
+  boostMaxMult = 1,
+  turnMult = 1,
+) {
   const clampedDt = Math.min(dt, 0.08);
+  const boostCap = SLEIGH.boostMax * boostMaxMult;
 
   if (s.invulnTimer > 0) s.invulnTimer = Math.max(0, s.invulnTimer - clampedDt);
   if (s.hitReactTimer > 0) s.hitReactTimer = Math.max(0, s.hitReactTimer - clampedDt);
@@ -121,17 +130,17 @@ export function stepSleigh(s: SleighState, input: SleighInput, dt: number, house
   if (wantsBoost) {
     s.boostEnergy = Math.max(0, s.boostEnergy - clampedDt);
   } else {
-    s.boostEnergy = Math.min(SLEIGH.boostMax, s.boostEnergy + SLEIGH.boostRechargeRate * clampedDt);
+    s.boostEnergy = Math.min(boostCap, s.boostEnergy + SLEIGH.boostRechargeRate * clampedDt);
   }
 
   // Turn left (A: moveX < 0 -> +yaw) and right (D: moveX > 0 -> -yaw)
   const turnInput = clamp(input.moveX, -1, 1);
   if (Math.abs(turnInput) > 0.02) {
-    s.yaw = wrapAngle(s.yaw - turnInput * TURN_SPEED * clampedDt);
+    s.yaw = wrapAngle(s.yaw - turnInput * TURN_SPEED * turnMult * clampedDt);
   }
 
   // Forward / backward acceleration relative to sleigh heading
-  const maxSpd = SLEIGH.maxSpeed * (wantsBoost ? SLEIGH.boostMultiplier : 1);
+  const maxSpd = SLEIGH.maxSpeed * speedMult * (wantsBoost ? SLEIGH.boostMultiplier : 1);
   let targetSpeed = 0;
   if (input.moveZ > 0.05) {
     targetSpeed = input.moveZ * maxSpd;

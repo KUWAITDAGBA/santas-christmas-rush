@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SLEIGH } from '../../config';
@@ -6,7 +6,8 @@ import { sound } from '../../game/audio';
 import { stepGameplay, type AudioEvents } from '../../game/gameplay';
 import { input, readSleighInput } from '../../game/input';
 import type { SleighInput } from '../../game/sleigh';
-import { birds, game, grinch, houses, notifyUI, setPhase, sleigh } from '../../game/state';
+import { birds, game, getActiveLevel, grinch, houses, loadout, notifyUI, pickups, setPhase, sleigh, subscribeUI } from '../../game/state';
+import { getOutfitUpgrade, getSleighUpgrade } from '../../game/upgrades';
 
 const sleighInput: SleighInput = { moveX: 0, moveZ: 0, climb: 0, boost: false };
 
@@ -126,6 +127,12 @@ const REINDEER_OFFSETS: [number, number, number][] = [
 ];
 
 export function SantaSleigh() {
+  const [, setTick] = useState(0);
+  useEffect(() => subscribeUI(() => setTick((n) => n + 1)), []);
+
+  const sleighSpec = getSleighUpgrade(loadout.equippedSleigh);
+  const outfitSpec = getOutfitUpgrade(loadout.equippedOutfit);
+
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const santaArmsRef = useRef<THREE.Group>(null);
@@ -180,11 +187,14 @@ export function SantaSleigh() {
       Math.random,
       grinch,
       throwRock,
+      getActiveLevel(),
+      loadout,
+      pickups,
     );
     if (uiDirty) notifyUI();
 
     const flyingActive = game.phase === 'playing';
-    const spdRatio = Math.hypot(sleigh.vel.x, sleigh.vel.z) / SLEIGH.maxSpeed;
+    const spdRatio = Math.hypot(sleigh.vel.x, sleigh.vel.z) / (SLEIGH.maxSpeed * sleighSpec.speedMult);
     sound.setFlyingAmbience(flyingActive, spdRatio);
 
     const root = rootRef.current;
@@ -281,41 +291,55 @@ export function SantaSleigh() {
   return (
     <group ref={rootRef}>
       <group ref={bodyRef}>
-        {/* ---- Red Cartoon Sleigh ---- */}
+        {/* ---- Cartoon Sleigh (Upgradable) ---- */}
         <group position={[0, 0, 0.2]}>
-          {/* Gold Runners */}
+          {/* Runners */}
           {[-0.95, 0.95].map((rx, idx) => (
             <group key={idx} position={[rx, -0.45, 0]}>
               <mesh castShadow>
                 <boxGeometry args={[0.12, 0.12, 3.3]} />
-                <meshStandardMaterial color="#fbbf24" metalness={0.55} roughness={0.28} />
+                <meshStandardMaterial color={sleighSpec.runnerColor} metalness={0.55} roughness={0.28} />
               </mesh>
               <mesh position={[0, 0.3, -1.6]} rotation={[0.45, 0, 0]}>
                 <torusGeometry args={[0.3, 0.06, 6, 12, Math.PI]} />
-                <meshStandardMaterial color="#fbbf24" metalness={0.55} roughness={0.28} />
+                <meshStandardMaterial color={sleighSpec.runnerColor} metalness={0.55} roughness={0.28} />
               </mesh>
             </group>
           ))}
           {/* Sleigh Hull */}
           <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
             <boxGeometry args={[2.05, 0.85, 2.75]} />
-            <meshStandardMaterial color="#c9232b" roughness={0.35} />
+            <meshStandardMaterial color={sleighSpec.hullColor} roughness={0.32} metalness={sleighSpec.id === 'golden' ? 0.45 : 0.1} />
           </mesh>
-          {/* Gold Trim Rim */}
+          {/* Trim Rim */}
           <mesh position={[0, 0.64, 0]}>
             <boxGeometry args={[2.16, 0.14, 2.86]} />
-            <meshStandardMaterial color="#ffd700" metalness={0.5} roughness={0.3} />
+            <meshStandardMaterial color={sleighSpec.trimColor} metalness={0.5} roughness={0.3} />
           </mesh>
           {/* High Curved Backrest */}
           <mesh position={[0, 0.9, 1.2]} rotation={[-0.25, 0, 0]} castShadow>
             <boxGeometry args={[2.0, 0.85, 0.26]} />
-            <meshStandardMaterial color="#a81920" roughness={0.38} />
+            <meshStandardMaterial color={sleighSpec.backColor} roughness={0.38} />
           </mesh>
           {/* Front Glowing Lantern */}
           <mesh position={[0, 0.55, -1.48]}>
             <sphereGeometry args={[0.2, 10, 10]} />
-            <meshStandardMaterial color="#fff3b0" emissive="#ffd166" emissiveIntensity={2.2} />
+            <meshStandardMaterial color="#fff3b0" emissive={sleighSpec.lanternColor} emissiveIntensity={2.4} />
           </mesh>
+          {/* Twin Rocket Thrusters (North Pole Jet-Sleigh) */}
+          {sleighSpec.hasTwinThrusters &&
+            [-0.75, 0.75].map((tx, idx) => (
+              <group key={idx} position={[tx, 0.22, 1.68]} rotation={[Math.PI / 2, 0, 0]}>
+                <mesh>
+                  <cylinderGeometry args={[0.18, 0.25, 0.85, 10]} />
+                  <meshStandardMaterial color="#e2e8f0" metalness={0.7} roughness={0.25} />
+                </mesh>
+                <mesh position={[0, 0.48, 0]}>
+                  <coneGeometry args={[0.22, 0.55, 8]} />
+                  <meshBasicMaterial color="#38bdf8" transparent opacity={0.85} />
+                </mesh>
+              </group>
+            ))}
           {/* Overflowing Gift Sack */}
           <mesh position={[0, 0.85, 0.72]} castShadow>
             <sphereGeometry args={[0.72, 12, 10]} />
@@ -330,10 +354,10 @@ export function SantaSleigh() {
             <meshStandardMaterial color="#3b82f6" roughness={0.4} />
           </mesh>
 
-          {/* Boost Magical Golden Trail */}
+          {/* Boost Magical Trail */}
           <mesh ref={boostTrailRef} position={[0, 0.2, 2.4]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
             <coneGeometry args={[0.7, 2.8, 10]} />
-            <meshBasicMaterial color="#fde047" transparent opacity={0.65} depthWrite={false} />
+            <meshBasicMaterial color={sleighSpec.trailColor} transparent opacity={0.68} depthWrite={false} />
           </mesh>
 
           {/* Rear Elf Platform */}
@@ -429,26 +453,26 @@ export function SantaSleigh() {
           </group>
         </group>
 
-        {/* ---- Cartoon Santa Claus ---- */}
+        {/* ---- Cartoon Santa Claus (Customizable Outfit) ---- */}
         <group position={[0, 0.65, -0.15]}>
-          {/* Plump Red Coat Torso */}
+          {/* Coat Torso */}
           <mesh position={[0, 0.52, 0]} castShadow>
             <capsuleGeometry args={[0.48, 0.42, 8, 12]} />
-            <meshStandardMaterial color="#dc2626" roughness={0.55} />
+            <meshStandardMaterial color={outfitSpec.coatColor} roughness={0.55} />
           </mesh>
-          {/* White Fur Hem & Vertical Trim */}
+          {/* Fur Hem */}
           <mesh position={[0, 0.2, 0]}>
             <cylinderGeometry args={[0.51, 0.53, 0.22, 12]} />
-            <meshStandardMaterial color="#f8fafc" roughness={0.9} />
+            <meshStandardMaterial color={outfitSpec.trimColor} roughness={0.85} />
           </mesh>
-          {/* Black Belt & Gold Buckle */}
+          {/* Belt & Buckle */}
           <mesh position={[0, 0.45, 0]}>
             <cylinderGeometry args={[0.5, 0.5, 0.14, 12]} />
-            <meshStandardMaterial color="#1e1b18" roughness={0.5} />
+            <meshStandardMaterial color={outfitSpec.beltColor} roughness={0.5} />
           </mesh>
           <mesh position={[0, 0.45, -0.49]}>
             <boxGeometry args={[0.22, 0.18, 0.08]} />
-            <meshStandardMaterial color="#fbbf24" metalness={0.6} roughness={0.25} />
+            <meshStandardMaterial color={outfitSpec.buckleColor} metalness={0.6} roughness={0.25} />
           </mesh>
 
           {/* Animated Arms */}
@@ -457,11 +481,11 @@ export function SantaSleigh() {
               <group key={side} position={[side * 0.52, 0, 0]}>
                 <mesh position={[0, -0.18, -0.18]} rotation={[0.5, 0, 0]}>
                   <capsuleGeometry args={[0.14, 0.36, 6, 8]} />
-                  <meshStandardMaterial color="#dc2626" roughness={0.6} />
+                  <meshStandardMaterial color={outfitSpec.coatColor} roughness={0.6} />
                 </mesh>
                 <mesh position={[0, -0.34, -0.36]}>
                   <sphereGeometry args={[0.14, 8, 8]} />
-                  <meshStandardMaterial color="#f8fafc" roughness={0.9} />
+                  <meshStandardMaterial color={outfitSpec.trimColor} roughness={0.9} />
                 </mesh>
               </group>
             ))}
@@ -489,18 +513,18 @@ export function SantaSleigh() {
               <sphereGeometry args={[0.29, 12, 10]} />
               <meshStandardMaterial color="#ffffff" roughness={0.92} />
             </mesh>
-            {/* Hat Fur Cuff + Red Cone + Pom-Pom */}
+            {/* Hat Fur Cuff + Hat Cone + Pom-Pom */}
             <mesh position={[0, 0.24, 0]} rotation={[0.1, 0, 0]}>
               <torusGeometry args={[0.3, 0.09, 8, 16]} />
-              <meshStandardMaterial color="#ffffff" roughness={0.9} />
+              <meshStandardMaterial color={outfitSpec.trimColor} roughness={0.9} />
             </mesh>
             <mesh position={[0, 0.52, 0.08]} rotation={[-0.28, 0, 0]}>
               <coneGeometry args={[0.3, 0.62, 12]} />
-              <meshStandardMaterial color="#dc2626" roughness={0.55} />
+              <meshStandardMaterial color={outfitSpec.hatColor} roughness={0.55} />
             </mesh>
             <mesh position={[0, 0.82, 0.2]}>
               <sphereGeometry args={[0.11, 8, 8]} />
-              <meshStandardMaterial color="#ffffff" roughness={0.9} />
+              <meshStandardMaterial color={outfitSpec.trimColor} roughness={0.9} />
             </mesh>
           </group>
         </group>

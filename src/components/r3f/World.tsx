@@ -1,10 +1,11 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Stars, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import assets from '../../assets.json';
 import { WORLD } from '../../config';
-import { game, houses, sleigh, villageProps } from '../../game/state';
+import type { LevelConfig } from '../../game/levels';
+import { game, getActiveLevel, houses, sleigh, subscribeUI, villageProps } from '../../game/state';
 import type { HouseTarget, TreeProp } from '../../game/village';
 
 // ---- GPU Continuous Falling Snow (adapted from r3f-weather) ----
@@ -78,7 +79,7 @@ function Snowfall() {
 }
 
 // ---- Moonlight & Night Atmosphere ----
-function NightLighting() {
+function NightLighting({ level }: { level: LevelConfig }) {
   const moonLight = useRef<THREE.DirectionalLight>(null);
   const { scene } = useThree();
 
@@ -100,8 +101,8 @@ function NightLighting() {
 
   return (
     <>
-      <hemisphereLight args={['#8fb8ff', '#1b2b4a', 0.95]} />
-      <ambientLight intensity={0.35} color="#7ea8e8" />
+      <hemisphereLight args={[level.ambientColor, '#1b2b4a', 1.0]} />
+      <ambientLight intensity={0.38} color={level.ambientColor} />
       <directionalLight
         ref={moonLight}
         castShadow
@@ -120,21 +121,41 @@ function NightLighting() {
   );
 }
 
-function MoonAndSky() {
+function MoonAndSky({ level }: { level: LevelConfig }) {
+  const auroraRef = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (auroraRef.current) {
+      auroraRef.current.rotation.z = Math.sin(clock.elapsedTime * 0.25) * 0.08;
+    }
+  });
+
   return (
     <group>
-      <Stars radius={210} depth={60} count={3200} factor={3.2} saturation={0.2} fade speed={0.4} />
+      <Stars radius={210} depth={60} count={3200} factor={3.2} saturation={0.25} fade speed={0.4} />
       {/* Glowing Moon */}
       <group position={[-85, 86, -135]}>
         <mesh>
           <sphereGeometry args={[12, 24, 24]} />
-          <meshBasicMaterial color="#fff8de" fog={false} />
+          <meshBasicMaterial color={level.moonColor} fog={false} />
         </mesh>
         <mesh>
           <sphereGeometry args={[16.5, 24, 24]} />
-          <meshBasicMaterial color="#b8d4ff" transparent opacity={0.18} depthWrite={false} fog={false} />
+          <meshBasicMaterial color={level.moonGlowColor} transparent opacity={0.22} depthWrite={false} fog={false} />
         </mesh>
       </group>
+      {/* Aurora / Storm Ribbon for Alpine, Candy, and Boss Levels */}
+      {level.theme !== 'village' && (
+        <mesh ref={auroraRef} position={[0, 74, -120]} rotation={[0.32, 0, 0]}>
+          <torusGeometry args={[95, 5.5, 8, 48, Math.PI]} />
+          <meshBasicMaterial
+            color={level.theme === 'alpine' ? '#2dd4bf' : level.theme === 'candy' ? '#f472b6' : '#ef4444'}
+            transparent
+            opacity={0.28}
+            depthWrite={false}
+            fog={false}
+          />
+        </mesh>
+      )}
     </group>
   );
 }
@@ -390,7 +411,15 @@ function House({ h }: { h: HouseTarget }) {
 }
 
 // ---- Instanced Snowy Pine Trees (fast 60 FPS rendering) ----
-function ProceduralForest({ trees }: { trees: TreeProp[] }) {
+function ProceduralForest({
+  trees,
+  treeColor1,
+  treeColor2,
+}: {
+  trees: TreeProp[];
+  treeColor1: string;
+  treeColor2: string;
+}) {
   const trunkRef = useRef<THREE.InstancedMesh>(null);
   const lowerRef = useRef<THREE.InstancedMesh>(null);
   const upperRef = useRef<THREE.InstancedMesh>(null);
@@ -438,11 +467,11 @@ function ProceduralForest({ trees }: { trees: TreeProp[] }) {
       </instancedMesh>
       <instancedMesh ref={lowerRef} args={[undefined, undefined, trees.length]} castShadow receiveShadow>
         <coneGeometry args={[2.1, 3.2, 8]} />
-        <meshStandardMaterial color="#1f5c3a" roughness={0.85} />
+        <meshStandardMaterial color={treeColor1} roughness={0.85} />
       </instancedMesh>
       <instancedMesh ref={upperRef} args={[undefined, undefined, trees.length]} castShadow receiveShadow>
         <coneGeometry args={[1.7, 2.9, 8]} />
-        <meshStandardMaterial color="#276e47" roughness={0.85} />
+        <meshStandardMaterial color={treeColor2} roughness={0.85} />
       </instancedMesh>
       <instancedMesh ref={snowCapRef} args={[undefined, undefined, trees.length]}>
         <coneGeometry args={[1.45, 1.5, 8]} />
@@ -476,8 +505,8 @@ function HeroVillageGlbProps() {
   );
 }
 
-// ---- Grand Town Square Tree & Decorated Streets ----
-function TownSquare() {
+// ---- Grand Town Square / Level Centerpiece ----
+function TownSquare({ level }: { level: LevelConfig }) {
   const starRef = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
     if (starRef.current) starRef.current.rotation.y = clock.elapsedTime * 1.4;
@@ -488,47 +517,74 @@ function TownSquare() {
       {/* Cross Streets */}
       <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[10, 196]} />
-        <meshStandardMaterial color="#3b475e" roughness={0.92} />
+        <meshStandardMaterial color={level.roadColor} roughness={0.92} />
       </mesh>
       <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[196, 10]} />
-        <meshStandardMaterial color="#3b475e" roughness={0.92} />
+        <meshStandardMaterial color={level.roadColor} roughness={0.92} />
       </mesh>
       {/* Central Plaza */}
       <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[14.5, 32]} />
-        <meshStandardMaterial color="#4b5a75" roughness={0.9} />
+        <meshStandardMaterial color={level.roadColor} roughness={0.9} />
       </mesh>
       <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[14.1, 14.9, 32]} />
-        <meshStandardMaterial color="#eff6ff" roughness={0.95} />
+        <meshStandardMaterial color={level.accentColor} emissive={level.accentColor} emissiveIntensity={0.4} roughness={0.6} />
       </mesh>
 
-      {/* Grand Town Square Christmas Tree */}
-      <group position={[0, 0, 0]}>
-        <mesh position={[0, 1.3, 0]} castShadow>
-          <cylinderGeometry args={[0.75, 1.0, 2.6, 10]} />
-          <meshStandardMaterial color="#5c3a21" roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 4.2, 0]} castShadow>
-          <coneGeometry args={[4.4, 5.2, 10]} />
-          <meshStandardMaterial color="#18603a" roughness={0.8} />
-        </mesh>
-        <mesh position={[0, 7.2, 0]} castShadow>
-          <coneGeometry args={[3.3, 4.4, 10]} />
-          <meshStandardMaterial color="#1f7547" roughness={0.8} />
-        </mesh>
-        <mesh position={[0, 9.8, 0]} castShadow>
-          <coneGeometry args={[2.1, 3.6, 10]} />
-          <meshStandardMaterial color="#258a54" roughness={0.8} />
-        </mesh>
-        {/* Glowing Tree Topper Star */}
-        <mesh ref={starRef} position={[0, 12.1, 0]}>
-          <octahedronGeometry args={[0.95, 0]} />
-          <meshStandardMaterial color="#fde047" emissive="#facc15" emissiveIntensity={2.2} />
-        </mesh>
-        <pointLight position={[0, 11.5, 0]} color="#ffd54f" intensity={18} distance={28} />
-      </group>
+      {level.theme === 'boss' ? (
+        /* Mount Crumpit Boss Volcanic Crag Spire */
+        <group position={[0, 0, 0]}>
+          <mesh position={[0, 6.5, 0]} castShadow>
+            <coneGeometry args={[9.2, 13, 7]} />
+            <meshStandardMaterial color="#1e1b26" roughness={0.85} flatShading />
+          </mesh>
+          <mesh ref={starRef} position={[0, 14.2, 0]}>
+            <octahedronGeometry args={[1.6, 0]} />
+            <meshStandardMaterial color="#a3e635" emissive="#84cc16" emissiveIntensity={2.2} />
+          </mesh>
+          <pointLight position={[0, 12, 0]} color="#ef4444" intensity={24} distance={36} />
+        </group>
+      ) : level.theme === 'alpine' ? (
+        /* Glowing Glacial Crystal Obelisk */
+        <group position={[0, 0, 0]}>
+          <mesh position={[0, 5.8, 0]} castShadow>
+            <coneGeometry args={[3.4, 11.6, 6]} />
+            <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.7} roughness={0.2} metalness={0.3} />
+          </mesh>
+          <mesh ref={starRef} position={[0, 12.6, 0]}>
+            <octahedronGeometry args={[1.1, 0]} />
+            <meshStandardMaterial color="#bae6fd" emissive="#38bdf8" emissiveIntensity={2.4} />
+          </mesh>
+          <pointLight position={[0, 11, 0]} color="#67e8f9" intensity={20} distance={32} />
+        </group>
+      ) : (
+        /* Grand Town Square Christmas Tree (Village & Candy Citadel) */
+        <group position={[0, 0, 0]}>
+          <mesh position={[0, 1.3, 0]} castShadow>
+            <cylinderGeometry args={[0.75, 1.0, 2.6, 10]} />
+            <meshStandardMaterial color="#5c3a21" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 4.2, 0]} castShadow>
+            <coneGeometry args={[4.4, 5.2, 10]} />
+            <meshStandardMaterial color={level.treeColor1} roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 7.2, 0]} castShadow>
+            <coneGeometry args={[3.3, 4.4, 10]} />
+            <meshStandardMaterial color={level.treeColor2} roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 9.8, 0]} castShadow>
+            <coneGeometry args={[2.1, 3.6, 10]} />
+            <meshStandardMaterial color={level.theme === 'candy' ? '#f472b6' : '#258a54'} roughness={0.8} />
+          </mesh>
+          <mesh ref={starRef} position={[0, 12.1, 0]}>
+            <octahedronGeometry args={[0.95, 0]} />
+            <meshStandardMaterial color="#fde047" emissive="#facc15" emissiveIntensity={2.2} />
+          </mesh>
+          <pointLight position={[0, 11.5, 0]} color={level.accentColor} intensity={18} distance={28} />
+        </group>
+      )}
     </group>
   );
 }
@@ -585,27 +641,31 @@ function CandyCaneDecor() {
 }
 
 export function World() {
+  const [, setTick] = useState(0);
+  useEffect(() => subscribeUI(() => setTick((n) => n + 1)), []);
+  const level = getActiveLevel();
+
   return (
     <>
-      <color attach="background" args={['#08142b']} />
-      <fog attach="fog" args={['#0a1833', 95, 290]} />
-      <NightLighting />
-      <MoonAndSky />
+      <color attach="background" args={[level.skyColor]} />
+      <fog attach="fog" args={[level.fogColor, 95, 290]} />
+      <NightLighting level={level} />
+      <MoonAndSky level={level} />
       <Snowfall />
 
       {/* Snowy Village Terrain */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[WORLD.groundSize, WORLD.groundSize]} />
-        <meshStandardMaterial color="#dce9f7" roughness={0.95} />
+        <meshStandardMaterial color={level.groundColor} roughness={0.95} />
       </mesh>
 
-      <TownSquare />
+      <TownSquare level={level} />
       <StreetLamps />
       <CandyCaneDecor />
-      <ProceduralForest trees={villageProps.trees} />
+      <ProceduralForest key={`forest-${level.id}`} trees={villageProps.trees} treeColor1={level.treeColor1} treeColor2={level.treeColor2} />
 
       {houses.map((h) => (
-        <House key={h.id} h={h} />
+        <House key={`${level.id}-${h.id}`} h={h} />
       ))}
 
       <Suspense fallback={null}>

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { BIRDS, GRINCH, SCORING, SLEIGH, TIMER, WORLD } from '../config.ts';
 import { createBirds, getDifficultyTier } from './birds.ts';
 import { createGameSession, resetSessionForPlay, stepGameplay } from './gameplay.ts';
-import { createGrinch } from './grinch.ts';
+import { createGrinch, stepGrinch } from './grinch.ts';
+import { getLevelConfig, LEVELS } from './levels.ts';
 import { formatTimer } from './locale.ts';
 import { createSleigh, stepSleigh, type SleighInput } from './sleigh.ts';
+import { getOutfitUpgrade, getRockUpgrade, getSleighUpgrade, type PlayerLoadout } from './upgrades.ts';
 import { createHouses } from './village.ts';
 
 const idle = (): SleighInput => ({ moveX: 0, moveZ: 0, climb: 0, boost: false });
@@ -205,6 +207,7 @@ describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
       sleigh.invulnTimer = 0;
       grinch.shots.push({
         id: 500 + i,
+        isBossShot: false,
         x: sleigh.pos.x,
         y: sleigh.pos.y,
         z: sleigh.pos.z,
@@ -243,6 +246,8 @@ describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
 
     // 2nd rock hit -> knocked out for 25s + bonus points
     session.rockCooldownTimer = 0;
+    sleigh.pos.x = target.x;
+    sleigh.pos.z = target.z + 6;
     stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, true);
     for (let f = 0; f < 60 && grinch.rocks.length > 0; f++) {
       stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, grinch, false);
@@ -262,5 +267,78 @@ describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
     }
     assert.equal(target.status, 'active');
     assert.equal(target.hp, GRINCH.maxHp);
+  });
+});
+
+describe('movable Grinches, levels, boss fight, and upgrades', () => {
+  it('moves patrolling Grinches dynamically across the map', () => {
+    const houses = createHouses();
+    const grinch = createGrinch();
+    const unit = grinch.units[0];
+    const startX = unit.x;
+    const startZ = unit.z;
+    for (let i = 0; i < 40; i++) {
+      stepGrinch(grinch, { x: 90, y: 14, z: 90 }, 1, 0.05, houses, LEVELS[0], () => 0.99);
+    }
+    assert.ok(Math.hypot(unit.x - startX, unit.z - startZ) > 3);
+  });
+
+  it('requires defeating Mega-Grinch Boss in addition to delivering beacons on Boss Level 4', () => {
+    const bossLevel = getLevelConfig(4);
+    assert.equal(bossLevel.isBossLevel, true);
+
+    const houses = createHouses(bossLevel.houseCount, bossLevel.theme);
+    const sleigh = createSleigh();
+    const birds = createBirds();
+    const grinch = createGrinch(bossLevel);
+    const session = createGameSession();
+    const loadout: PlayerLoadout = {
+      coins: 500,
+      selectedLevel: 4,
+      highestUnlockedLevel: 4,
+      unlockedSleighs: ['classic', 'rocket'],
+      unlockedOutfits: ['crimson', 'royal'],
+      unlockedRocks: ['cobble', 'meteor'],
+      equippedSleigh: 'rocket',
+      equippedOutfit: 'royal',
+      equippedRock: 'meteor',
+      completedLevels: [],
+    };
+    resetSessionForPlay(session, sleigh, houses, birds, grinch, bossLevel, loadout);
+
+    const bossUnit = grinch.units.find((u) => u.isBoss);
+    assert.ok(bossUnit);
+    assert.equal(session.sleighMaxHealth, getSleighUpgrade('rocket').maxHealth);
+    assert.equal(session.maxPresents, getSleighUpgrade('rocket').maxPresents);
+    assert.equal(getRockUpgrade('meteor').damage, 3);
+    assert.ok(getOutfitUpgrade('royal').scoreMult > 1.4);
+
+    // Deliver all 6 beacons while boss is still alive -> game must NOT end yet
+    for (const h of houses) {
+      sleigh.pos.x = h.x;
+      sleigh.pos.z = h.z;
+      sleigh.pos.y = h.roofY + 5;
+      session.dropCooldownTimer = 0;
+      for (let f = 0; f < 45; f++) {
+        stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, false, bossLevel, loadout);
+      }
+      assert.equal(h.delivered, true);
+    }
+    assert.equal(session.phase, 'playing');
+
+    // Throw upgraded Meteor rocks until Boss is defeated -> victory!
+    while (!session.bossDefeated && session.phase === 'playing') {
+      session.rockCooldownTimer = 0;
+      sleigh.pos.x = bossUnit.x;
+      sleigh.pos.z = bossUnit.z + 6;
+      sleigh.pos.y = 10;
+      stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, true, bossLevel, loadout);
+      for (let f = 0; f < 60 && grinch.rocks.length > 0; f++) {
+        stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, false, bossLevel, loadout);
+      }
+    }
+    assert.equal(session.bossDefeated, true);
+    assert.equal(session.phase, 'gameover');
+    assert.equal(session.endReason, 'complete');
   });
 });

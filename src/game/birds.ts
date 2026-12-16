@@ -114,22 +114,25 @@ export function stepBirds(
   elapsedSeconds: number,
   dt: number,
   rand: () => number = Math.random,
+  levelScale: { speedMult?: number; spawnMult?: number; maxBonus?: number } = {},
 ): { collided: boolean; chirped: boolean } {
   const clampedDt = Math.min(dt, 0.08);
   const tier = getDifficultyTier(elapsedSeconds);
-  const maxBirds = BIRDS.maxCountByTier[tier];
+  const maxBirds = BIRDS.maxCountByTier[tier] + (levelScale.maxBonus ?? 0);
+  const speedMult = levelScale.speedMult ?? 1;
+  const spawnMult = levelScale.spawnMult ?? 1;
   let chirped = false;
 
   state.spawnTimer -= clampedDt;
   if (state.spawnTimer <= 0 && state.birds.length < maxBirds) {
-    const baseInterval = BIRDS.spawnIntervalByTier[tier];
+    const baseInterval = BIRDS.spawnIntervalByTier[tier] * spawnMult;
     state.spawnTimer = baseInterval * (0.65 + rand() * 0.75);
 
     const isFlock = rand() < BIRDS.flockChanceByTier[tier];
     const count = isFlock ? Math.min(maxBirds - state.birds.length, tier === 2 ? 4 : 3) : 1;
     const flockAngle = rand() * Math.PI * 2;
     const [minSpd, maxSpd] = BIRDS.speedRangeByTier[tier];
-    const flockSpeed = minSpd + rand() * (maxSpd - minSpd);
+    const flockSpeed = (minSpd + rand() * (maxSpd - minSpd)) * speedMult;
 
     for (let i = 0; i < count; i++) {
       const spread = i === 0 ? 0 : (i - 0.5) * 4.5;
