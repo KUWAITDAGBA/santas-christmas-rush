@@ -74,6 +74,7 @@ export type GrinchManagerState = {
   shots: GrinchShot[];
   rocks: PlayerRock[];
   nextId: number;
+  generation: number;
   /** Manually pinned villain id when toggled away from closest, or null for auto-closest. */
   lockedTargetId: number | null;
 };
@@ -168,6 +169,7 @@ export function createGrinch(level?: LevelConfig): GrinchManagerState {
     shots: [],
     rocks: [],
     nextId: 100,
+    generation: 1,
     lockedTargetId: null,
   };
 }
@@ -182,6 +184,7 @@ export function resetGrinch(g: GrinchManagerState, level?: LevelConfig) {
   g.shots.length = 0;
   g.rocks.length = 0;
   g.nextId = 100;
+  g.generation += 1;
   g.lockedTargetId = null;
 }
 

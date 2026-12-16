@@ -1,8 +1,8 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getAimTarget, type EnemyKind, type GrinchUnit } from '../../game/grinch';
-import { game, grinch, sleigh } from '../../game/state';
+import { getAimTarget, type EnemyKind } from '../../game/grinch';
+import { game, grinch, sleigh, subscribeUI } from '../../game/state';
 
 const MAX_SHOTS = 44;
 const MAX_ROCKS = 14;
@@ -15,7 +15,7 @@ const SHOT_COLORS: Record<EnemyKind, string> = {
   boss: '#a89f91',
 };
 
-function GrinchModel({ unit }: { unit: GrinchUnit }) {
+function GrinchModel({ unitId, kind, isBoss }: { unitId: number; kind: EnemyKind; isBoss: boolean }) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const leftLegRef = useRef<THREE.Mesh>(null);
@@ -26,16 +26,20 @@ function GrinchModel({ unit }: { unit: GrinchUnit }) {
   const dizzyStarsRef = useRef<THREE.Group>(null);
   const beaconRingRef = useRef<THREE.Mesh>(null);
 
-  const unitScale = unit.isBoss ? 2.65 : unit.kind === 'cookie' ? 1.2 : 1.12;
-  const isScrooge = unit.kind === 'scrooge';
-  const isCookie = unit.kind === 'cookie';
-  const isCookieBoss = unit.isBoss;
+  const unitScale = isBoss ? 2.65 : kind === 'cookie' ? 1.2 : 1.12;
+  const isScrooge = kind === 'scrooge';
+  const isCookie = kind === 'cookie';
+  const isCookieBoss = isBoss;
 
   useFrame(({ clock }) => {
     const visibleInScene = game.phase !== 'menu' && game.phase !== 'howto' && game.phase !== 'workshop' && game.phase !== 'levels';
     const root = rootRef.current;
     const body = bodyRef.current;
-    if (!root || !body) return;
+    const unit = grinch.units.find((x) => x.id === unitId);
+    if (!root || !body || !unit) {
+      if (root) root.visible = false;
+      return;
+    }
 
     root.position.set(unit.x, unit.y, unit.z);
     root.rotation.set(0, unit.yaw, 0);
@@ -317,6 +321,9 @@ function GrinchModel({ unit }: { unit: GrinchUnit }) {
 }
 
 export function Grinch() {
+  const [, setTick] = useState(0);
+  useEffect(() => subscribeUI(() => setTick((n) => n + 1)), []);
+
   const shotsRef = useRef<THREE.InstancedMesh>(null);
   const rocksRef = useRef<THREE.InstancedMesh>(null);
   const aimRingRef = useRef<THREE.Mesh>(null);
@@ -425,7 +432,7 @@ export function Grinch() {
   return (
     <>
       {grinch.units.map((u) => (
-        <GrinchModel key={`${game.levelId}-${u.id}`} unit={u} />
+        <GrinchModel key={`${grinch.generation}-${u.id}`} unitId={u.id} kind={u.kind} isBoss={u.isBoss} />
       ))}
 
       <mesh ref={aimRingRef} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={20}>
