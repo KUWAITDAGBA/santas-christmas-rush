@@ -14,8 +14,8 @@
   "howToPlay": {
     "title": "How to Play",
     "controlsHeading": "Flying Controls",
-    "controlsDesktop": "Use W A S D or Arrow Keys to fly forward, backward, left, and right. Hold Space for a magical speed boost. Use Q / E (or Shift / Ctrl) to climb or swoop.",
-    "controlsMobile": "Use the virtual joystick on the left to steer, Boost on the right for extra speed, and ▲ / ▼ to adjust altitude.",
+    "controlsDesktop": "W / Up Arrow moves forward, S / Down moves backward, A / Left turns left, D / Right turns right. Hold Space for a speed boost and Q / E (or Shift / Ctrl) to climb or swoop.",
+    "controlsMobile": "Use the virtual joystick on the left to turn and fly, Boost on the right for extra speed, and ▲ / ▼ to adjust altitude.",
     "rulesHeading": "Delivery & Rules",
     "ruleDelivery": "Fly directly over glowing rooftop beacons to drop presents automatically. Presents replenish automatically on your sleigh.",
     "ruleBonus": "Each successful delivery awards 100 points and +5 bonus seconds (+50 for Perfect center drops, +50 every 3-delivery streak).",
@@ -37,7 +37,7 @@
     "dropZoneReady": "DROP ZONE!",
     "boostReady": "BOOST",
     "boostActive": "BOOSTING!",
-    "hintDesktop": "W A S D / Arrows: Fly  ·  Q / E: Altitude  ·  Space: Boost  ·  R: Menu",
+    "hintDesktop": "W / S: Forward / Back  ·  A / D: Turn Left / Right  ·  Q / E: Altitude  ·  Space: Boost",
     "hintMobile": "Left Stick: Fly  ·  ▲ / ▼: Altitude  ·  BOOST: Speed",
     "soundOn": "Sound On",
     "soundOff": "Muted"

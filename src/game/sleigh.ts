@@ -4,9 +4,11 @@ import { rooftopClearanceAt, type HouseTarget } from './village';
 export type SleighState = {
   pos: { x: number; y: number; z: number };
   vel: { x: number; y: number; z: number };
+  /** Forward speed along sleigh heading (+ forward, - reverse). */
+  forwardSpeed: number;
   /** Facing yaw in radians (0 = -z forward, +pi/2 = -x left). */
   yaw: number;
-  /** Pitch tilt in radians (nose down negative, up positive). */
+  /** Pitch tilt in radians. */
   pitch: number;
   /** Roll bank angle in radians when turning. */
   bank: number;
@@ -14,6 +16,8 @@ export type SleighState = {
   boostEnergy: number;
   invulnTimer: number;
   hitReactTimer: number;
+  /** Elf gift-throwing animation timer (s). */
+  elfThrowTimer: number;
   /** Crash animation state. */
   crashVelY: number;
   crashRoll: number;
@@ -25,20 +29,23 @@ export type SleighState = {
 };
 
 export type SleighInput = {
-  /** -1 left (A/Left), +1 right (D/Right). */
+  /** -1 turn left (A/Left), +1 turn right (D/Right). */
   moveX: number;
-  /** +1 forward (W/Up toward -Z), -1 backward (S/Down toward +Z). */
+  /** +1 forward (W/Up), -1 backward (S/Down). */
   moveZ: number;
   /** -1 down, +1 up. */
   climb: number;
   boost: boolean;
 };
 
+const TURN_SPEED = 2.35; // rad/s
+
 export function createSleigh(): SleighState {
   const [x, y, z] = SLEIGH.spawn;
   return {
     pos: { x, y, z },
     vel: { x: 0, y: 0, z: 0 },
+    forwardSpeed: 0,
     yaw: 0,
     pitch: 0,
     bank: 0,
@@ -46,6 +53,7 @@ export function createSleigh(): SleighState {
     boostEnergy: SLEIGH.boostMax,
     invulnTimer: 0,
     hitReactTimer: 0,
+    elfThrowTimer: 0,
     crashVelY: 0,
     crashRoll: 0,
     crashPitch: 0,
@@ -64,6 +72,7 @@ export function resetSleigh(s: SleighState) {
   s.vel.x = 0;
   s.vel.y = 0;
   s.vel.z = 0;
+  s.forwardSpeed = 0;
   s.yaw = 0;
   s.pitch = 0;
   s.bank = 0;
@@ -71,6 +80,7 @@ export function resetSleigh(s: SleighState) {
   s.boostEnergy = SLEIGH.boostMax;
   s.invulnTimer = 0;
   s.hitReactTimer = 0;
+  s.elfThrowTimer = 0;
   s.crashVelY = 0;
   s.crashRoll = 0;
   s.crashPitch = 0;
@@ -91,15 +101,22 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-/** Normal playable flight step: smooth 3D movement, steering tilt, boost, and rooftop/world bounds. */
+/**
+ * Sleigh-relative arcade flight step:
+ * - A / Left (-moveX) always turns left
+ * - D / Right (+moveX) always turns right
+ * - W / Up (+moveZ) always moves forward along the sleigh heading
+ * - S / Down (-moveZ) moves backward
+ */
 export function stepSleigh(s: SleighState, input: SleighInput, dt: number, houses: HouseTarget[]) {
   const clampedDt = Math.min(dt, 0.08);
 
   if (s.invulnTimer > 0) s.invulnTimer = Math.max(0, s.invulnTimer - clampedDt);
   if (s.hitReactTimer > 0) s.hitReactTimer = Math.max(0, s.hitReactTimer - clampedDt);
+  if (s.elfThrowTimer > 0) s.elfThrowTimer = Math.max(0, s.elfThrowTimer - clampedDt);
 
-  const hasMove = Math.hypot(input.moveX, input.moveZ) > 0.05;
-  const wantsBoost = input.boost && s.boostEnergy > 0.05 && hasMove;
+  const hasForward = Math.abs(input.moveZ) > 0.05;
+  const wantsBoost = input.boost && s.boostEnergy > 0.05;
   s.boosting = wantsBoost;
   if (wantsBoost) {
     s.boostEnergy = Math.max(0, s.boostEnergy - clampedDt);
@@ -107,24 +124,30 @@ export function stepSleigh(s: SleighState, input: SleighInput, dt: number, house
     s.boostEnergy = Math.min(SLEIGH.boostMax, s.boostEnergy + SLEIGH.boostRechargeRate * clampedDt);
   }
 
-  // Normalize diagonal input so diagonal flight isn't 1.41x faster
-  let ix = input.moveX;
-  let iz = input.moveZ;
-  const mag = Math.hypot(ix, iz);
-  if (mag > 1) {
-    ix /= mag;
-    iz /= mag;
+  // Turn left (A: moveX < 0 -> +yaw) and right (D: moveX > 0 -> -yaw)
+  const turnInput = clamp(input.moveX, -1, 1);
+  if (Math.abs(turnInput) > 0.02) {
+    s.yaw = wrapAngle(s.yaw - turnInput * TURN_SPEED * clampedDt);
   }
 
-  // W / Up (+moveZ) flies toward -Z; D / Right (+moveX) flies toward +X
+  // Forward / backward acceleration relative to sleigh heading
   const maxSpd = SLEIGH.maxSpeed * (wantsBoost ? SLEIGH.boostMultiplier : 1);
-  const targetVx = ix * maxSpd;
-  const targetVz = -iz * maxSpd;
-  const rate = hasMove ? SLEIGH.accelRate : SLEIGH.dragRate;
-  const blend = 1 - Math.exp(-rate * clampedDt);
+  let targetSpeed = 0;
+  if (input.moveZ > 0.05) {
+    targetSpeed = input.moveZ * maxSpd;
+  } else if (input.moveZ < -0.05) {
+    targetSpeed = input.moveZ * (SLEIGH.maxSpeed * 0.55);
+  } else if (wantsBoost) {
+    targetSpeed = maxSpd;
+  }
 
-  s.vel.x += (targetVx - s.vel.x) * blend;
-  s.vel.z += (targetVz - s.vel.z) * blend;
+  const rate = hasForward || wantsBoost ? SLEIGH.accelRate : SLEIGH.dragRate;
+  s.forwardSpeed += (targetSpeed - s.forwardSpeed) * (1 - Math.exp(-rate * clampedDt));
+
+  const fwdX = -Math.sin(s.yaw);
+  const fwdZ = -Math.cos(s.yaw);
+  s.vel.x = fwdX * s.forwardSpeed;
+  s.vel.z = fwdZ * s.forwardSpeed;
 
   // Vertical movement (Q/E, Shift/Ctrl, or mobile ▲/▼)
   const targetVy = input.climb * SLEIGH.verticalSpeed;
@@ -138,24 +161,23 @@ export function stepSleigh(s: SleighState, input: SleighInput, dt: number, house
   const limit = WORLD.playHalfExtent;
   if (s.pos.x < -limit) {
     s.pos.x = -limit;
-    if (s.vel.x < 0) s.vel.x = 0;
+    s.vel.x = Math.max(0, s.vel.x);
   } else if (s.pos.x > limit) {
     s.pos.x = limit;
-    if (s.vel.x > 0) s.vel.x = 0;
+    s.vel.x = Math.min(0, s.vel.x);
   }
   if (s.pos.z < -limit) {
     s.pos.z = -limit;
-    if (s.vel.z < 0) s.vel.z = 0;
+    s.vel.z = Math.max(0, s.vel.z);
   } else if (s.pos.z > limit) {
     s.pos.z = limit;
-    if (s.vel.z > 0) s.vel.z = 0;
+    s.vel.z = Math.min(0, s.vel.z);
   }
 
   // Prevent clipping through rooftops while keeping vertical freedom
   const roofFloor = rooftopClearanceAt(s.pos.x, s.pos.z, houses);
   const minY = Math.max(SLEIGH.minY, roofFloor > 0 ? roofFloor + 2.2 : SLEIGH.minY);
   if (s.pos.y < minY) {
-    // Gently ride up over tall roofs rather than snapping harshly
     s.pos.y += (minY - s.pos.y) * Math.min(1, clampedDt * 14);
     if (s.vel.y < 0) s.vel.y = 0;
   } else if (s.pos.y > SLEIGH.maxY) {
@@ -163,21 +185,13 @@ export function stepSleigh(s: SleighState, input: SleighInput, dt: number, house
     if (s.vel.y > 0) s.vel.y = 0;
   }
 
-  // Smooth yaw toward travel velocity; keep nose facing -Z when yaw=0 -> yaw = atan2(-vx, -vz)
-  const horizSpeed = Math.hypot(s.vel.x, s.vel.z);
-  let yawDiff = 0;
-  if (horizSpeed > 1.2) {
-    const desiredYaw = Math.atan2(-s.vel.x, -s.vel.z);
-    yawDiff = wrapAngle(desiredYaw - s.yaw);
-    s.yaw = wrapAngle(s.yaw + yawDiff * (1 - Math.exp(-8.5 * clampedDt)));
-  }
-
-  // Tilt / bank into turns and pitch with climb & acceleration
-  const targetBank = clamp(-yawDiff * 0.55 - ix * 0.16, -0.45, 0.45);
+  // Bank left (+roll around +z) on A, bank right (-roll) on D
+  const targetBank = clamp(-turnInput * 0.34, -0.42, 0.42);
   const targetPitch = clamp(s.vel.y * 0.028 - (wantsBoost ? 0.08 : 0), -0.35, 0.35);
   s.bank += (targetBank - s.bank) * (1 - Math.exp(-10 * clampedDt));
   s.pitch += (targetPitch - s.pitch) * (1 - Math.exp(-10 * clampedDt));
 
+  const horizSpeed = Math.hypot(s.vel.x, s.vel.z);
   s.hoverPhase += clampedDt * 3.2;
   s.gallopPhase += clampedDt * (6.5 + horizSpeed * 0.25);
 }
@@ -198,7 +212,7 @@ export function stepSleighMenuAutopilot(s: SleighState, elapsed: number, dt: num
     const desiredYaw = Math.atan2(-dx, -dz);
     const diff = wrapAngle(desiredYaw - s.yaw);
     s.yaw = wrapAngle(s.yaw + diff * Math.min(1, clampedDt * 5));
-    s.bank += (clamp(-diff * 1.4, -0.35, 0.35) - s.bank) * Math.min(1, clampedDt * 6);
+    s.bank += (clamp(diff * 1.4, -0.35, 0.35) - s.bank) * Math.min(1, clampedDt * 6);
   }
   s.pos.x = nextX;
   s.pos.y = nextY;
@@ -207,6 +221,7 @@ export function stepSleighMenuAutopilot(s: SleighState, elapsed: number, dt: num
   s.boosting = false;
   s.invulnTimer = 0;
   s.hitReactTimer = 0;
+  s.elfThrowTimer = 0;
   s.hoverPhase += clampedDt * 3;
   s.gallopPhase += clampedDt * 10;
 }

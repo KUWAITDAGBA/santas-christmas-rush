@@ -22,15 +22,22 @@ describe('village', () => {
 });
 
 describe('sleigh flight and bounds', () => {
-  it('moves forward on +moveZ and clamps within world bounds', () => {
+  it('turns left on -moveX, turns right on +moveX, moves forward on +moveZ, and clamps within bounds', () => {
     const houses = createHouses();
     const sleigh = createSleigh();
     const startZ = sleigh.pos.z;
     for (let i = 0; i < 30; i++) stepSleigh(sleigh, { ...idle(), moveZ: 1 }, 1 / 30, houses);
     assert.ok(sleigh.pos.z < startZ);
 
-    for (let i = 0; i < 400; i++) stepSleigh(sleigh, { ...idle(), moveX: 1, boost: true }, 1 / 30, houses);
-    assert.ok(sleigh.pos.x <= WORLD.playHalfExtent);
+    // Turning left (-moveX) increases yaw and moves along -X when flying forward
+    const yawBefore = sleigh.yaw;
+    for (let i = 0; i < 20; i++) stepSleigh(sleigh, { ...idle(), moveX: -1, moveZ: 1 }, 1 / 30, houses);
+    assert.ok(sleigh.yaw > yawBefore);
+    assert.ok(sleigh.pos.x < 0);
+
+    for (let i = 0; i < 400; i++) stepSleigh(sleigh, { ...idle(), moveZ: 1, boost: true }, 1 / 30, houses);
+    assert.ok(Math.abs(sleigh.pos.x) <= WORLD.playHalfExtent);
+    assert.ok(Math.abs(sleigh.pos.z) <= WORLD.playHalfExtent);
     assert.ok(sleigh.pos.y >= SLEIGH.minY && sleigh.pos.y <= SLEIGH.maxY);
   });
 });

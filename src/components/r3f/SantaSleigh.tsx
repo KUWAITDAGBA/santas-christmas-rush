@@ -130,6 +130,9 @@ export function SantaSleigh() {
   const bodyRef = useRef<THREE.Group>(null);
   const santaArmsRef = useRef<THREE.Group>(null);
   const santaHeadRef = useRef<THREE.Group>(null);
+  const elfGroupRef = useRef<THREE.Group>(null);
+  const elfThrowArmRef = useRef<THREE.Group>(null);
+  const elfHeldGiftRef = useRef<THREE.Mesh>(null);
   const reindeerRefs = useRef<(THREE.Group | null)[]>([]);
   const legRefs = useRef<(THREE.Group | null)[]>([]);
   const headRefs = useRef<(THREE.Group | null)[]>([]);
@@ -200,6 +203,23 @@ export function SantaSleigh() {
     if (santaHeadRef.current) {
       santaHeadRef.current.rotation.y = surprised ? Math.sin(sleigh.gallopPhase * 2) * 0.35 : -sleigh.bank * 0.45;
       santaHeadRef.current.rotation.x = surprised ? -0.22 : 0;
+    }
+
+    // Elf at the back of the sleigh throwing gifts
+    if (elfGroupRef.current && elfThrowArmRef.current) {
+      if (sleigh.elfThrowTimer > 0) {
+        const p = 1 - sleigh.elfThrowTimer / 0.55;
+        const armAngle = p < 0.3 ? -0.6 - (p / 0.3) * 1.6 : -2.2 + ((p - 0.3) / 0.7) * 3.1;
+        elfThrowArmRef.current.rotation.x = armAngle;
+        elfGroupRef.current.position.y = 0.64 + Math.sin(p * Math.PI) * 0.24;
+        elfGroupRef.current.rotation.x = Math.sin(p * Math.PI) * 0.22;
+        if (elfHeldGiftRef.current) elfHeldGiftRef.current.visible = p < 0.38;
+      } else {
+        elfThrowArmRef.current.rotation.x = -0.35 + Math.sin(sleigh.hoverPhase * 1.4) * 0.15;
+        elfGroupRef.current.position.y = 0.64 + Math.sin(sleigh.hoverPhase * 1.5) * 0.04;
+        elfGroupRef.current.rotation.x = surprised ? -0.25 : 0;
+        if (elfHeldGiftRef.current) elfHeldGiftRef.current.visible = game.presentsCount > 0;
+      }
     }
 
     // Boost flame/sparkle trail
@@ -298,6 +318,98 @@ export function SantaSleigh() {
             <coneGeometry args={[0.7, 2.8, 10]} />
             <meshBasicMaterial color="#fde047" transparent opacity={0.65} depthWrite={false} />
           </mesh>
+
+          {/* Rear Elf Platform */}
+          <mesh position={[0, 0.42, 1.58]} castShadow>
+            <boxGeometry args={[1.35, 0.16, 0.72]} />
+            <meshStandardMaterial color="#8d151b" roughness={0.45} />
+          </mesh>
+
+          {/* ---- Gift-Throwing Elf on the Back of the Sleigh ---- */}
+          <group ref={elfGroupRef} position={[0, 0.64, 1.56]}>
+            {/* Boots & Striped Legs */}
+            {[-0.16, 0.16].map((lx, i) => (
+              <group key={i} position={[lx, 0.06, 0]}>
+                <mesh position={[0, -0.02, 0]}>
+                  <cylinderGeometry args={[0.08, 0.08, 0.24, 8]} />
+                  <meshStandardMaterial color={i === 0 ? '#dc2626' : '#ffffff'} roughness={0.6} />
+                </mesh>
+                <mesh position={[0, -0.15, -0.04]}>
+                  <boxGeometry args={[0.14, 0.1, 0.22]} />
+                  <meshStandardMaterial color="#1f2937" roughness={0.7} />
+                </mesh>
+              </group>
+            ))}
+            {/* Green Elf Tunic + Gold-Buckle Belt */}
+            <mesh position={[0, 0.34, 0]} castShadow>
+              <capsuleGeometry args={[0.24, 0.26, 6, 10]} />
+              <meshStandardMaterial color="#16a34a" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 0.26, 0]}>
+              <cylinderGeometry args={[0.255, 0.255, 0.09, 10]} />
+              <meshStandardMaterial color="#1e1b18" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.26, -0.25]}>
+              <boxGeometry args={[0.12, 0.1, 0.04]} />
+              <meshStandardMaterial color="#fbbf24" metalness={0.6} roughness={0.25} />
+            </mesh>
+            {/* Red Collar */}
+            <mesh position={[0, 0.54, 0]}>
+              <cylinderGeometry args={[0.22, 0.29, 0.1, 8]} />
+              <meshStandardMaterial color="#dc2626" roughness={0.55} />
+            </mesh>
+            {/* Left Stabilizing Arm */}
+            <mesh position={[-0.3, 0.42, -0.08]} rotation={[0.5, 0, 0.25]}>
+              <capsuleGeometry args={[0.075, 0.22, 5, 8]} />
+              <meshStandardMaterial color="#16a34a" roughness={0.6} />
+            </mesh>
+            {/* Right Throwing Arm + Held Gift */}
+            <group ref={elfThrowArmRef} position={[0.3, 0.52, 0]}>
+              <mesh position={[0, 0.16, -0.04]} rotation={[0.15, 0, -0.18]}>
+                <capsuleGeometry args={[0.075, 0.24, 5, 8]} />
+                <meshStandardMaterial color="#16a34a" roughness={0.6} />
+              </mesh>
+              <mesh position={[0.04, 0.31, -0.06]}>
+                <sphereGeometry args={[0.08, 8, 8]} />
+                <meshStandardMaterial color="#ffd5b8" roughness={0.65} />
+              </mesh>
+              <mesh ref={elfHeldGiftRef} position={[0.05, 0.43, -0.1]}>
+                <boxGeometry args={[0.3, 0.28, 0.3]} />
+                <meshStandardMaterial color="#ef4444" roughness={0.35} />
+              </mesh>
+            </group>
+            {/* Elf Head, Pointy Ears, Pointy Hat & Bell */}
+            <group position={[0, 0.72, 0]}>
+              <mesh castShadow>
+                <sphereGeometry args={[0.21, 12, 10]} />
+                <meshStandardMaterial color="#ffd5b8" roughness={0.65} />
+              </mesh>
+              {[-0.07, 0.07].map((ex, i) => (
+                <mesh key={i} position={[ex, 0.03, -0.19]}>
+                  <sphereGeometry args={[0.028, 6, 6]} />
+                  <meshStandardMaterial color="#1e293b" />
+                </mesh>
+              ))}
+              {[-1, 1].map((side) => (
+                <mesh key={side} position={[side * 0.23, 0.02, 0]} rotation={[0, 0, -side * 1.15]}>
+                  <coneGeometry args={[0.05, 0.16, 6]} />
+                  <meshStandardMaterial color="#ffd5b8" roughness={0.65} />
+                </mesh>
+              ))}
+              <mesh position={[0, 0.14, 0]}>
+                <torusGeometry args={[0.19, 0.05, 6, 12]} />
+                <meshStandardMaterial color="#ffffff" roughness={0.9} />
+              </mesh>
+              <mesh position={[0, 0.34, 0.06]} rotation={[-0.3, 0, 0]}>
+                <coneGeometry args={[0.19, 0.44, 10]} />
+                <meshStandardMaterial color="#16a34a" roughness={0.55} />
+              </mesh>
+              <mesh position={[0, 0.54, 0.14]}>
+                <sphereGeometry args={[0.06, 8, 8]} />
+                <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={0.6} />
+              </mesh>
+            </group>
+          </group>
         </group>
 
         {/* ---- Cartoon Santa Claus ---- */}

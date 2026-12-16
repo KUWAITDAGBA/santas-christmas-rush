@@ -320,25 +320,28 @@ export function stepGameplay(
     uiDirty = true;
   }
 
-  // Automatic gift drop when directly above a valid house rooftop
+  // Automatic gift drop when directly above a valid house rooftop (elf throws from back of sleigh!)
   if (activeTarget && session.presentsCount > 0 && session.dropCooldownTimer <= 0) {
     session.presentsCount -= 1;
     session.dropCooldownTimer = SLEIGH.dropCooldown;
     session.pendingHouses.add(activeTarget.id);
+    sleigh.elfThrowTimer = 0.55;
     const palette = PRESENT_COLORS[activeTarget.id % PRESENT_COLORS.length];
     const isPerfect = activeDist <= activeTarget.deliveryRadius * SCORING.perfectRatio;
-    const startY = sleigh.pos.y - 0.8;
+    const backX = sleigh.pos.x + Math.sin(sleigh.yaw) * 1.75;
+    const backZ = sleigh.pos.z + Math.cos(sleigh.yaw) * 1.75;
+    const startY = sleigh.pos.y + 1.15;
     const targetY = activeTarget.roofY + 0.45;
     session.fallingPresents.push({
       id: session.nextPresentId++,
       houseId: activeTarget.id,
-      start: { x: sleigh.pos.x, y: startY, z: sleigh.pos.z },
+      start: { x: backX, y: startY, z: backZ },
       target: { x: activeTarget.x, y: targetY, z: activeTarget.z },
-      pos: { x: sleigh.pos.x, y: startY, z: sleigh.pos.z },
+      pos: { x: backX, y: startY, z: backZ },
       rotY: rand() * Math.PI * 2,
       rotX: 0,
       progress: 0,
-      duration: 0.52,
+      duration: 0.54,
       isPerfect,
       boxColor: palette.box,
       ribbonColor: palette.ribbon,
@@ -347,17 +350,18 @@ export function stepGameplay(
     uiDirty = true;
   }
 
-  // Animate falling presents & resolve landing
+  // Animate falling presents & resolve landing (arc from elf's throw, then gravity drop)
   for (let i = session.fallingPresents.length - 1; i >= 0; i--) {
     const fp = session.fallingPresents[i];
     fp.progress = Math.min(1, fp.progress + clampedDt / fp.duration);
     const p = fp.progress;
-    const easeGravity = p * p; // accelerates cleanly downward
+    const easeGravity = p * p;
+    const tossArc = Math.sin(p * Math.PI) * 1.4;
     fp.pos.x = fp.start.x + (fp.target.x - fp.start.x) * p;
     fp.pos.z = fp.start.z + (fp.target.z - fp.start.z) * p;
-    fp.pos.y = fp.start.y + (fp.target.y - fp.start.y) * easeGravity;
-    fp.rotY += clampedDt * 4.5;
-    fp.rotX = Math.sin(p * Math.PI) * 0.35;
+    fp.pos.y = fp.start.y + (fp.target.y - fp.start.y) * easeGravity + tossArc;
+    fp.rotY += clampedDt * 5.2;
+    fp.rotX = Math.sin(p * Math.PI) * 0.45;
 
     if (fp.progress >= 1) {
       session.fallingPresents.splice(i, 1);
