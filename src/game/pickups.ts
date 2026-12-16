@@ -1,4 +1,4 @@
-export type PickupKind = 'coin' | 'repair' | 'boost';
+export type PickupKind = 'coin' | 'boost';
 
 export type SkyPickup = {
   id: number;
@@ -13,14 +13,10 @@ export type SkyPickup = {
 };
 
 const PICKUP_SLOTS: Array<{ x: number; y: number; z: number; kind: PickupKind }> = [
-  { x: 0, y: 15, z: -26, kind: 'coin' },
-  { x: -32, y: 14, z: 0, kind: 'repair' },
-  { x: 32, y: 14, z: 0, kind: 'boost' },
-  { x: 0, y: 16, z: 26, kind: 'coin' },
-  { x: -42, y: 15, z: -42, kind: 'coin' },
-  { x: 42, y: 15, z: -42, kind: 'boost' },
-  { x: -42, y: 15, z: 42, kind: 'coin' },
-  { x: 42, y: 15, z: 42, kind: 'repair' },
+  { x: 0, y: 15, z: -30, kind: 'coin' },
+  { x: 38, y: 15, z: 0, kind: 'boost' },
+  { x: -44, y: 15, z: -42, kind: 'coin' },
+  { x: 44, y: 15, z: 42, kind: 'coin' },
 ];
 
 export function createPickups(): SkyPickup[] {
@@ -61,7 +57,7 @@ export function stepPickups(
     const bobY = p.y + Math.sin(p.bobPhase) * 0.65;
     if (Math.hypot(sleighPos.x - p.x, sleighPos.y - bobY, sleighPos.z - p.z) <= 4.3) {
       p.collected = true;
-      p.respawnTimer = 18;
+      p.respawnTimer = 36;
       collectedKind = p.kind;
     }
   }

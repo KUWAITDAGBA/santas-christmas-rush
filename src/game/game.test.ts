@@ -1,11 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { GRINCH, SCORING, SLEIGH, TIMER, WORLD } from '../config.ts';
+import { ECONOMY, GRINCH, SCORING, SLEIGH, TIMER, WORLD } from '../config.ts';
 import { createBirds } from './birds.ts';
 import { createGameSession, resetSessionForPlay, stepGameplay } from './gameplay.ts';
 import { createGrinch, getAimTarget, lockClosestTarget, stepGrinch, throwPlayerRock, toggleAimTarget } from './grinch.ts';
 import { getLevelConfig, LEVELS } from './levels.ts';
 import { formatTimer } from './locale.ts';
+import { createPickups } from './pickups.ts';
 import { createSleigh, stepSleigh, type SleighInput } from './sleigh.ts';
 import { getOutfitUpgrade, getRockUpgrade, getSleighUpgrade, type PlayerLoadout } from './upgrades.ts';
 import { createHouses } from './village.ts';
@@ -83,6 +84,58 @@ describe('automatic gift delivery, scoring, and restart', () => {
     assert.equal(session.bestStreak, 3);
     assert.equal(session.score, 3 * (SCORING.deliveryPoints + SCORING.perfectPoints) + SCORING.streakPoints);
     assert.ok(session.timeRemaining > TIMER.initialSeconds);
+  });
+
+  it('keeps sleighHealth locked down mid-level even when dropping gifts or collecting pickups, restoring full on next level', () => {
+    const lvl1 = getLevelConfig(1);
+    const lvl2 = getLevelConfig(2);
+    const houses = createHouses(lvl1.houseCount, lvl1.theme);
+    const sleigh = createSleigh();
+    const birds = createBirds();
+    const pickups = createPickups();
+    const session = createGameSession();
+    const loadout: PlayerLoadout = {
+      coins: ECONOMY.starterCoins,
+      selectedLevel: 1,
+      highestUnlockedLevel: 4,
+      unlockedSleighs: ['classic'],
+      unlockedOutfits: ['crimson', 'royal'],
+      unlockedRocks: ['cobble'],
+      equippedSleigh: 'classic',
+      equippedOutfit: 'royal',
+      equippedRock: 'cobble',
+      completedLevels: [],
+    };
+    resetSessionForPlay(session, sleigh, houses, birds, undefined, lvl1, loadout, pickups);
+
+    // Take damage mid-level
+    session.sleighHealth = 40;
+
+    // Deliver gifts + fly through all sky pickups -> sleighHealth MUST NOT rise mid-level!
+    for (let i = 0; i < 3; i++) {
+      const target = houses[i];
+      sleigh.pos.x = target.x;
+      sleigh.pos.z = target.z;
+      sleigh.pos.y = target.roofY + 5;
+      session.dropCooldownTimer = 0;
+      for (let f = 0; f < 45; f++) {
+        stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, undefined, false, lvl1, loadout, pickups);
+      }
+    }
+    for (const p of pickups) {
+      sleigh.pos.x = p.x;
+      sleigh.pos.y = p.y;
+      sleigh.pos.z = p.z;
+      stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.5, undefined, false, lvl1, loadout, pickups);
+    }
+    assert.equal(session.sleighHealth, 40);
+    // Scarce coins & boost check
+    assert.ok(ECONOMY.coinPerDelivery <= 3);
+    assert.ok(SLEIGH.boostMax <= 1.8 && SLEIGH.boostRechargeRate <= 0.15);
+
+    // Moving to next level restarts Sleigh HP at full!
+    resetSessionForPlay(session, sleigh, houses, birds, undefined, lvl2, loadout, pickups);
+    assert.equal(session.sleighHealth, session.sleighMaxHealth);
   });
 });
 

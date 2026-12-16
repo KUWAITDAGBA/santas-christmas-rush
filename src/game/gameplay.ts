@@ -365,17 +365,6 @@ export function stepGameplay(
   const prevTimer = session.timeRemaining;
   session.timeRemaining = Math.max(0, session.timeRemaining - clampedDt);
 
-  // Passive Golden Claus outfit HP regeneration
-  if (outfitUp.hpRegenPerSec > 0 && session.sleighHealth < session.sleighMaxHealth) {
-    session.regenAccum += outfitUp.hpRegenPerSec * clampedDt;
-    if (session.regenAccum >= 1) {
-      const heal = Math.floor(session.regenAccum);
-      session.regenAccum -= heal;
-      session.sleighHealth = Math.min(session.sleighMaxHealth, session.sleighHealth + heal);
-      uiDirty = true;
-    }
-  }
-
   if (session.timeRemaining > 0 && session.timeRemaining <= TIMER.redThreshold) {
     const wholeSec = Math.ceil(session.timeRemaining);
     if (wholeSec !== session.lastWarnSecond) {
@@ -425,25 +414,20 @@ export function stepGameplay(
     session.rockCooldownTimer = Math.max(0, session.rockCooldownTimer - clampedDt);
   }
 
-  // Sky Pickups
+  // Sky Pickups (Sleigh HP never rises mid-level; only resets full at next level)
   if (pickups) {
     const gotPickup = stepPickups(pickups, sleigh.pos, clampedDt);
     if (gotPickup) {
       spawnBurst(session, sleigh.pos.x, sleigh.pos.y, sleigh.pos.z, 18, false, rand);
       audio.onDeliverySuccess?.(true);
       if (gotPickup === 'coin') {
-        session.score += 75;
+        session.score += 50;
         session.coinsEarned += ECONOMY.coinPerPickup;
         if (loadout) loadout.coins += ECONOMY.coinPerPickup;
         pushToast(session, 'success', t(Text.events.pickupCoin, { coins: ECONOMY.coinPerPickup }));
-      } else if (gotPickup === 'repair') {
-        const healAmt = 25;
-        session.sleighHealth = Math.min(session.sleighMaxHealth, session.sleighHealth + healAmt);
-        session.score += 40;
-        pushToast(session, 'success', t(Text.events.pickupRepair, { hp: healAmt }));
       } else {
-        sleigh.boostEnergy = SLEIGH.boostMax * sleighUp.boostMaxMult;
-        session.timeRemaining += 3;
+        const cap = SLEIGH.boostMax * sleighUp.boostMaxMult;
+        sleigh.boostEnergy = Math.min(cap, sleigh.boostEnergy + cap * 0.5);
         pushToast(session, 'success', Text.events.pickupBoost);
       }
       if (session.score > session.bestScore) session.bestScore = session.score;

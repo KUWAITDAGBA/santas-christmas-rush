@@ -10,7 +10,6 @@ export function Pickups() {
   const colors = useMemo(
     () => ({
       coin: { main: '#fbbf24', emissive: '#f59e0b' },
-      repair: { main: '#f43f5e', emissive: '#e11d48' },
       boost: { main: '#38bdf8', emissive: '#0284c7' },
     }),
     [],
@@ -52,13 +51,7 @@ export function Pickups() {
                 meshRefs.current[idx] = el;
               }}
             >
-              {p.kind === 'coin' ? (
-                <octahedronGeometry args={[0.85, 0]} />
-              ) : p.kind === 'repair' ? (
-                <boxGeometry args={[1.1, 1.1, 1.1]} />
-              ) : (
-                <coneGeometry args={[0.75, 1.6, 6]} />
-              )}
+              {p.kind === 'coin' ? <octahedronGeometry args={[0.85, 0]} /> : <coneGeometry args={[0.75, 1.6, 6]} />}
               <meshStandardMaterial color={c.main} emissive={c.emissive} emissiveIntensity={1.6} metalness={0.3} roughness={0.25} />
             </mesh>
           </group>

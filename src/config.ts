@@ -36,9 +36,9 @@ export const SLEIGH = {
   hitRadius: 2.35,
   /** Invulnerability window after hitting a bird (s). */
   invulnSeconds: 1.5,
-  /** Boost energy pool (seconds of continuous boost) and recharge rate. */
-  boostMax: 3.0,
-  boostRechargeRate: 0.65,
+  /** Boost energy pool (seconds of continuous boost) and scarce recharge rate. */
+  boostMax: 1.5,
+  boostRechargeRate: 0.12,
   /** Presents capacity on sleigh & auto-replenish interval (s). */
   maxPresents: 6,
   replenishSeconds: 1.5,
@@ -93,13 +93,13 @@ export const SCORING = {
 };
 
 export const ECONOMY = {
-  starterCoins: 120,
-  coinPerDelivery: 15,
-  coinPerPerfect: 10,
-  coinPerGrinchKO: 35,
-  coinPerBossHit: 12,
-  coinPerBossDefeat: 180,
-  coinPerPickup: 25,
+  starterCoins: 25,
+  coinPerDelivery: 2,
+  coinPerPerfect: 1,
+  coinPerGrinchKO: 6,
+  coinPerBossHit: 2,
+  coinPerBossDefeat: 30,
+  coinPerPickup: 4,
 };
 
 export const BIRDS = {
