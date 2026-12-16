@@ -46,6 +46,29 @@ export const SLEIGH = {
   dropCooldown: 0.32,
   /** Gravity during crash sequence (m/s^2). */
   crashGravity: 18,
+  /** Sleigh structural health points. */
+  maxHealth: 100,
+  /** Invulnerability after Grinch projectile hit (s). */
+  grinchHitInvuln: 0.9,
+};
+
+export const GRINCH = {
+  maxHp: 2,
+  /** Knockout duration when hit by 2 rocks (seconds — 2 minutes). */
+  knockoutSeconds: 120,
+  /** Ground patrol / chase speed (m/s). */
+  moveSpeed: 7.5,
+  /** Seconds between Grinch shots. */
+  fireInterval: 2.8,
+  /** Speed of Grinch shot toward Santa (m/s). */
+  shotSpeed: 28,
+  shotDamage: 25,
+  shotHitRadius: 2.35,
+  /** Rock throw cooldown (s), gravity, and hit radius against Grinch. */
+  rockCooldown: 0.4,
+  rockGravity: 34,
+  rockHitRadius: 3.8,
+  knockoutBonusPoints: 250,
 };
 
 export const TIMER = {

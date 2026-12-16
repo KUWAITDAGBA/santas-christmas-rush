@@ -6,7 +6,7 @@ import { sound } from '../../game/audio';
 import { stepGameplay, type AudioEvents } from '../../game/gameplay';
 import { input, readSleighInput } from '../../game/input';
 import type { SleighInput } from '../../game/sleigh';
-import { birds, game, houses, notifyUI, setPhase, sleigh } from '../../game/state';
+import { birds, game, grinch, houses, notifyUI, setPhase, sleigh } from '../../game/state';
 
 const sleighInput: SleighInput = { moveX: 0, moveZ: 0, climb: 0, boost: false };
 
@@ -145,6 +145,9 @@ export function SantaSleigh() {
       onDeliverySuccess: (special) => sound.playDeliverySuccess(special),
       onBirdChirp: () => sound.playBirdChirp(),
       onBirdHit: () => sound.playBirdCollision(),
+      onRockThrow: () => sound.playRockThrow(),
+      onGrinchShoot: () => sound.playGrinchShoot(),
+      onGrinchHit: (ko) => sound.playGrinchHit(ko),
       onTimerTick: () => sound.playTimerWarning(),
       onCrashStart: () => sound.playCrashStart(),
       onCrashImpact: () => sound.playCrashImpact(),
@@ -163,7 +166,21 @@ export function SantaSleigh() {
       }
     }
 
-    const uiDirty = stepGameplay(game, sleigh, houses, birds, readSleighInput(sleighInput), dt, audioEvents);
+    const throwRock = input.rockRequested;
+    input.rockRequested = false;
+
+    const uiDirty = stepGameplay(
+      game,
+      sleigh,
+      houses,
+      birds,
+      readSleighInput(sleighInput),
+      dt,
+      audioEvents,
+      Math.random,
+      grinch,
+      throwRock,
+    );
     if (uiDirty) notifyUI();
 
     const flyingActive = game.phase === 'playing';

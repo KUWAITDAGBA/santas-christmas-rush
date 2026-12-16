@@ -222,6 +222,23 @@ class SoundEngine {
     this.tone(880, 0.09, 'sine', 0.13);
   }
 
+  playRockThrow() {
+    this.tone(320, 0.14, 'triangle', 0.14, 140);
+  }
+
+  playGrinchShoot() {
+    this.tone(240, 0.16, 'sawtooth', 0.11, 520);
+  }
+
+  playGrinchHit(knockedOut: boolean) {
+    if (knockedOut) {
+      this.tone(360, 0.18, 'square', 0.18, 120);
+      this.tone(523.25, 0.16, 'triangle', 0.16, 784, 0.12);
+    } else {
+      this.tone(310, 0.16, 'square', 0.16, 150);
+    }
+  }
+
   playCrashStart() {
     this.tone(780, 0.95, 'sawtooth', 0.2, 120, 0);
     this.tone(540, 0.85, 'triangle', 0.14, 90, 0.08);

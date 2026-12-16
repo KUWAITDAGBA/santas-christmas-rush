@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { SLEIGH, TIMER } from '../../config';
+import { GRINCH, SLEIGH, TIMER } from '../../config';
 import { sound } from '../../game/audio';
 import { Text, formatTimer, t } from '../../game/locale';
-import { game, houses, sleigh, subscribeUI } from '../../game/state';
+import { game, grinch, houses, sleigh, subscribeUI } from '../../game/state';
 
 export function Hud({ touch }: { touch: boolean }) {
   const timerEl = useRef<HTMLDivElement>(null);
   const boostBarEl = useRef<HTMLDivElement>(null);
   const replenishBarEl = useRef<HTMLDivElement>(null);
+  const grinchEl = useRef<HTMLDivElement>(null);
   const [, setTick] = useState(0);
   const [muted, setMuted] = useState(() => sound.isMuted());
 
@@ -46,6 +47,17 @@ export function Hud({ touch }: { touch: boolean }) {
             ? 100
             : Math.max(0, Math.min(100, (game.presentReplenishTimer / SLEIGH.replenishSeconds) * 100));
         replenishBarEl.current.style.width = `${pct}%`;
+      }
+      if (grinchEl.current) {
+        if (grinch.status === 'knocked_out') {
+          grinchEl.current.textContent = t(Text.hud.grinchKnockedOut, { time: formatTimer(grinch.knockoutTimer) });
+          grinchEl.current.className =
+            'mt-1 rounded-full border border-emerald-300/50 bg-emerald-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-emerald-200 sm:text-xs';
+        } else {
+          grinchEl.current.textContent = t(Text.hud.grinchActive, { hp: grinch.hp, max: GRINCH.maxHp });
+          grinchEl.current.className =
+            'mt-1 rounded-full border border-lime-300/50 bg-lime-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs';
+        }
       }
     }, 100);
     return () => clearInterval(id);
@@ -86,9 +98,30 @@ export function Hud({ touch }: { touch: boolean }) {
               )}
             </div>
           </div>
+          {/* Sleigh Health Bar */}
+          <div className="border-t border-white/10 pt-1 sm:pt-1.5">
+            <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wider sm:text-[11px]">
+              <span className="text-rose-200/90">{Text.hud.healthLabel}</span>
+              <span
+                className={`font-festive ${
+                  game.sleighHealth <= 25 ? 'text-red-400' : game.sleighHealth <= 50 ? 'text-amber-300' : 'text-emerald-300'
+                }`}
+              >
+                {t(Text.hud.healthValue, { hp: game.sleighHealth })}
+              </span>
+            </div>
+            <div className="mt-0.5 h-2 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className={`h-full transition-all duration-150 ${
+                  game.sleighHealth <= 25 ? 'bg-red-500' : game.sleighHealth <= 50 ? 'bg-amber-400' : 'bg-emerald-400'
+                }`}
+                style={{ width: `${Math.max(0, Math.min(100, (game.sleighHealth / SLEIGH.maxHealth) * 100))}%` }}
+              />
+            </div>
+          </div>
         </div>
 
-        {/* TOP CENTER: Large Countdown Timer + Drop Zone indicator */}
+        {/* TOP CENTER: Large Countdown Timer + Grinch Status + Drop Zone indicator */}
         <div className="flex shrink-0 flex-col items-center">
           <div className="rounded-2xl border-2 border-amber-300/45 bg-slate-950/80 px-3 py-1.5 shadow-2xl backdrop-blur-md sm:px-5 sm:py-2">
             <div
@@ -97,6 +130,12 @@ export function Hud({ touch }: { touch: boolean }) {
             >
               {formatTimer(game.timeRemaining)}
             </div>
+          </div>
+          <div
+            ref={grinchEl}
+            className="mt-1 rounded-full border border-lime-300/50 bg-lime-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs"
+          >
+            {t(Text.hud.grinchActive, { hp: grinch.hp, max: GRINCH.maxHp })}
           </div>
           {game.targetHouseId !== null && game.phase === 'playing' && (
             <div className="mt-1.5 rounded-full border border-emerald-300/60 bg-emerald-600/85 px-2.5 py-0.5 font-festive text-[10px] font-bold tracking-wider text-white shadow-lg sm:mt-2 sm:px-3.5 sm:py-1 sm:text-xs">

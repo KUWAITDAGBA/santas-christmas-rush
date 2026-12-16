@@ -9,6 +9,8 @@ export const input = {
   touchClimb: 0,
   /** Touch boost button (held). */
   touchBoost: false,
+  /** Queued rock throw trigger (from Space or mobile ROCK button). */
+  rockRequested: false,
   /** Quick menu/reset request on R key. */
   menuRequested: false,
 };
@@ -17,8 +19,9 @@ const FORWARD = ['KeyW', 'ArrowUp'];
 const BACKWARD = ['KeyS', 'ArrowDown'];
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
-const BOOST = ['Space'];
-const CLIMB_UP = ['KeyE', 'ShiftLeft', 'ShiftRight'];
+const ROCK = ['Space'];
+const BOOST = ['ShiftLeft', 'ShiftRight'];
+const CLIMB_UP = ['KeyE'];
 const CLIMB_DOWN = ['KeyQ', 'ControlLeft', 'ControlRight'];
 const MENU_KEY = ['KeyR'];
 
@@ -34,9 +37,10 @@ export function readSleighInput(out: SleighInput): SleighInput {
 }
 
 export function bindKeyboard() {
-  const preventCodes = new Set([...FORWARD, ...BACKWARD, ...LEFT, ...RIGHT, ...BOOST]);
+  const preventCodes = new Set([...FORWARD, ...BACKWARD, ...LEFT, ...RIGHT, ...ROCK]);
   const down = (e: KeyboardEvent) => {
     if (preventCodes.has(e.code)) e.preventDefault();
+    if (ROCK.includes(e.code) && !e.repeat) input.rockRequested = true;
     if (MENU_KEY.includes(e.code) && !e.repeat) input.menuRequested = true;
     input.keys.add(e.code);
   };

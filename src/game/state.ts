@@ -1,5 +1,6 @@
 import { createBirds } from './birds';
 import { createGameSession, resetSessionForPlay, type GamePhase } from './gameplay';
+import { createGrinch } from './grinch';
 import { createSleigh } from './sleigh';
 import { createHouses, createVillageProps } from './village';
 
@@ -27,6 +28,7 @@ export const houses = createHouses();
 export const villageProps = createVillageProps(houses);
 export const sleigh = createSleigh();
 export const birds = createBirds();
+export const grinch = createGrinch();
 export const game = createGameSession(loadBestScore());
 
 const listeners = new Set<() => void>();
@@ -42,13 +44,13 @@ export function notifyUI() {
 }
 
 export function startGame() {
-  resetSessionForPlay(game, sleigh, houses, birds);
+  resetSessionForPlay(game, sleigh, houses, birds, grinch);
   notifyUI();
 }
 
 export function setPhase(phase: GamePhase) {
   if (phase === 'menu') {
-    resetSessionForPlay(game, sleigh, houses, birds);
+    resetSessionForPlay(game, sleigh, houses, birds, grinch);
     game.phase = 'menu';
     game.endReason = null;
   } else {

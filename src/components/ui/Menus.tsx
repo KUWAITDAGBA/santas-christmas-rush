@@ -109,6 +109,7 @@ export function GameMenus() {
                 <li>🎁 {Text.howToPlay.ruleDelivery}</li>
                 <li>⏱️ {Text.howToPlay.ruleBonus}</li>
                 <li>🐦 {Text.howToPlay.ruleBirds}</li>
+                <li>👹 {Text.howToPlay.ruleGrinch}</li>
                 <li>💥 {Text.howToPlay.ruleCrash}</li>
               </ul>
             </div>

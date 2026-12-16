@@ -120,30 +120,39 @@ function HoldButton({
 const climbUp = (down: boolean) => (input.touchClimb = down ? 1 : input.touchClimb === 1 ? 0 : input.touchClimb);
 const climbDown = (down: boolean) => (input.touchClimb = down ? -1 : input.touchClimb === -1 ? 0 : input.touchClimb);
 const boostHold = (down: boolean) => (input.touchBoost = down);
+const throwRockTap = (down: boolean) => {
+  if (down) input.rockRequested = true;
+};
 
 export function MobileControls({ touch }: { touch: boolean }) {
   const [, setTick] = useState(0);
   useEffect(() => subscribeUI(() => setTick((n) => n + 1)), []);
 
   if (!touch || game.phase !== 'playing') return null;
-  const rocker = { width: 'clamp(52px, 14vmin, 66px)', height: 'clamp(44px, 12vmin, 56px)' };
+  const rocker = { width: 'clamp(46px, 12vmin, 58px)', height: 'clamp(40px, 11vmin, 50px)' };
   return (
     <div
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-end justify-between"
       style={{
-        padding: '0 max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left))',
+        padding: '0 max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left))',
       }}
     >
       <VirtualJoystick />
-      <div className="flex items-end gap-3">
+      <div className="flex items-end gap-2">
         <div className="flex flex-col overflow-hidden rounded-2xl">
           <HoldButton label="▲" className="rounded-t-2xl bg-sky-600/80 text-sm" style={rocker} onChange={climbUp} />
           <HoldButton label="▼" className="rounded-b-2xl bg-slate-700/80 text-sm" style={rocker} onChange={climbDown} />
         </div>
         <HoldButton
+          label={Text.hud.rockReady}
+          className="rounded-full bg-gradient-to-b from-slate-500 to-slate-800 text-[11px] tracking-wider"
+          style={{ width: 'clamp(64px, 17vmin, 82px)', height: 'clamp(64px, 17vmin, 82px)' }}
+          onChange={throwRockTap}
+        />
+        <HoldButton
           label={Text.hud.boostReady}
-          className="rounded-full bg-gradient-to-b from-amber-400 to-red-600 text-xs tracking-wider"
-          style={{ width: 'clamp(80px, 21vmin, 102px)', height: 'clamp(80px, 21vmin, 102px)' }}
+          className="rounded-full bg-gradient-to-b from-amber-400 to-red-600 text-[11px] tracking-wider"
+          style={{ width: 'clamp(70px, 18.5vmin, 90px)', height: 'clamp(70px, 18.5vmin, 90px)' }}
           onChange={boostHold}
         />
       </div>

@@ -1,6 +1,7 @@
-import { SCORING, SLEIGH, TIMER } from '../config';
+import { GRINCH, SCORING, SLEIGH, TIMER } from '../config';
 import { stepBirds, resetBirds, type BirdManagerState } from './birds';
-import { Text, t } from './locale';
+import { resetGrinch, stepGrinch, throwPlayerRock, type GrinchState } from './grinch';
+import { Text, formatTimer, t } from './locale';
 import { resetSleigh, stepSleigh, stepSleighCrash, stepSleighMenuAutopilot, type SleighInput, type SleighState } from './sleigh';
 import { resetHouses, type HouseTarget } from './village';
 
@@ -48,6 +49,9 @@ export type AudioEvents = {
   onDeliverySuccess?: (isSpecial: boolean) => void;
   onBirdChirp?: () => void;
   onBirdHit?: () => void;
+  onRockThrow?: () => void;
+  onGrinchHit?: (knockedOut: boolean) => void;
+  onGrinchShoot?: () => void;
   onTimerTick?: () => void;
   onCrashStart?: () => void;
   onCrashImpact?: () => void;
@@ -61,6 +65,7 @@ export type GameSession = {
   elapsedTime: number;
   score: number;
   bestScore: number;
+  sleighHealth: number;
   deliveredCount: number;
   streak: number;
   bestStreak: number;
@@ -68,6 +73,7 @@ export type GameSession = {
   presentsCount: number;
   presentReplenishTimer: number;
   dropCooldownTimer: number;
+  rockCooldownTimer: number;
   shakeTimer: number;
   targetHouseId: number | null;
   lastWarnSecond: number;
@@ -97,6 +103,7 @@ export function createGameSession(bestScore = 0): GameSession {
     elapsedTime: 0,
     score: 0,
     bestScore,
+    sleighHealth: SLEIGH.maxHealth,
     deliveredCount: 0,
     streak: 0,
     bestStreak: 0,
@@ -104,6 +111,7 @@ export function createGameSession(bestScore = 0): GameSession {
     presentsCount: SLEIGH.maxPresents,
     presentReplenishTimer: 0,
     dropCooldownTimer: 0,
+    rockCooldownTimer: 0,
     shakeTimer: 0,
     targetHouseId: null,
     lastWarnSecond: -1,
@@ -122,15 +130,18 @@ export function resetSessionForPlay(
   sleigh: SleighState,
   houses: HouseTarget[],
   birds: BirdManagerState,
+  grinch?: GrinchState,
 ) {
   resetSleigh(sleigh);
   resetHouses(houses);
   resetBirds(birds);
+  if (grinch) resetGrinch(grinch);
   session.phase = 'playing';
   session.endReason = null;
   session.timeRemaining = TIMER.initialSeconds;
   session.elapsedTime = 0;
   session.score = 0;
+  session.sleighHealth = SLEIGH.maxHealth;
   session.deliveredCount = 0;
   session.streak = 0;
   session.bestStreak = 0;
@@ -138,6 +149,7 @@ export function resetSessionForPlay(
   session.presentsCount = SLEIGH.maxPresents;
   session.presentReplenishTimer = 0;
   session.dropCooldownTimer = 0;
+  session.rockCooldownTimer = 0;
   session.shakeTimer = 0;
   session.targetHouseId = null;
   session.lastWarnSecond = -1;
@@ -214,6 +226,8 @@ export function stepGameplay(
   dt: number,
   audio: AudioEvents = {},
   rand: () => number = Math.random,
+  grinch?: GrinchState,
+  throwRock = false,
 ): boolean {
   const clampedDt = Math.min(dt, 0.08);
   let uiDirty = false;
@@ -300,6 +314,16 @@ export function stepGameplay(
 
   if (session.dropCooldownTimer > 0) {
     session.dropCooldownTimer = Math.max(0, session.dropCooldownTimer - clampedDt);
+  }
+  if (session.rockCooldownTimer > 0) {
+    session.rockCooldownTimer = Math.max(0, session.rockCooldownTimer - clampedDt);
+  }
+
+  // Rock throw at the Grinch (Space / mobile ROCK button)
+  if (grinch && throwRock && session.rockCooldownTimer <= 0) {
+    session.rockCooldownTimer = GRINCH.rockCooldown;
+    throwPlayerRock(grinch, sleigh.pos, sleigh.yaw, sleigh.vel);
+    audio.onRockThrow?.();
   }
 
   // Detect valid rooftop drop zone under Santa
@@ -469,5 +493,54 @@ export function stepGameplay(
     }
   }
 
+  // Grinch ground enemy, shots & player rock hits
+  if (grinch && session.phase === 'playing') {
+    const gr = stepGrinch(grinch, sleigh.pos, sleigh.invulnTimer, clampedDt, houses);
+    if (gr.fired) audio.onGrinchShoot?.();
+    if (gr.revived) {
+      pushToast(session, 'danger', Text.events.grinchRevived);
+      uiDirty = true;
+    }
+    if (gr.rockHitGrinch) {
+      spawnBurst(session, grinch.x, 2.2, grinch.z, gr.knockedOut ? 28 : 14, false, rand);
+      audio.onGrinchHit?.(gr.knockedOut);
+      if (gr.knockedOut) {
+        session.score += GRINCH.knockoutBonusPoints;
+        if (session.score > session.bestScore) session.bestScore = session.score;
+        pushToast(session, 'success', t(Text.events.grinchKnockedOut, { points: GRINCH.knockoutBonusPoints }));
+      } else {
+        pushToast(
+          session,
+          'success',
+          t(Text.events.grinchRockHit, { hp: grinch.hp, max: GRINCH.maxHp }),
+        );
+      }
+      uiDirty = true;
+    }
+    if (gr.sleighHit) {
+      session.sleighHealth = Math.max(0, session.sleighHealth - GRINCH.shotDamage);
+      sleigh.invulnTimer = SLEIGH.grinchHitInvuln;
+      sleigh.hitReactTimer = 0.7;
+      session.shakeTimer = 0.35;
+      spawnBurst(session, sleigh.pos.x, sleigh.pos.y, sleigh.pos.z, 16, false, rand);
+      audio.onBirdHit?.();
+      if (session.sleighHealth <= 0) {
+        session.phase = 'crashing';
+        sleigh.crashVelY = -2;
+        sleigh.crashRoll = 0;
+        sleigh.crashPitch = 0;
+        sleigh.crashTimer = 0;
+        sleigh.crashImpacted = false;
+        pushToast(session, 'crash', Text.events.crashIncoming);
+        audio.onCrashStart?.();
+      } else {
+        pushToast(session, 'danger', t(Text.events.grinchShotHit, { damage: GRINCH.shotDamage }));
+      }
+      uiDirty = true;
+    }
+  }
+
+  // Keep formatTimer import used even if called in UI/HUD
+  void formatTimer;
   return uiDirty;
 }

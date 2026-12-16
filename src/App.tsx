@@ -4,6 +4,7 @@ import { CAMERA, PHYSICS_DEMO } from './config';
 import { bindKeyboard } from './game/input';
 import { Birds } from './components/r3f/Birds';
 import { ChaseCamera } from './components/r3f/ChaseCamera';
+import { Grinch } from './components/r3f/Grinch';
 import { PresentsAndEffects } from './components/r3f/Presents';
 import { SantaSleigh } from './components/r3f/SantaSleigh';
 import { World } from './components/r3f/World';
@@ -23,6 +24,7 @@ export default function App() {
         <World />
         <SantaSleigh />
         <Birds />
+        <Grinch />
         <PresentsAndEffects />
         <ChaseCamera />
         {physics && <LazyPhysics />}
