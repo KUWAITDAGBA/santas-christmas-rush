@@ -2,10 +2,12 @@ import { WORLD } from '../config';
 import type { SceneTheme } from './levels';
 
 export type HouseStyle = 'cottage' | 'chalet' | 'gingerbread' | 'manor' | 'bakery';
+export type RoofShape = 'pitched' | 'steep' | 'dome' | 'fortress';
 
 export type HouseTarget = {
   id: number;
   style: HouseStyle;
+  roofShape: RoofShape;
   x: number;
   z: number;
   yaw: number;
@@ -13,18 +15,14 @@ export type HouseTarget = {
   depth: number;
   wallHeight: number;
   roofHeight: number;
-  /** World Y height of the rooftop drop target. */
   roofY: number;
-  /** Local chimney offset relative to house center. */
   chimneyLocal: [number, number, number];
-  /** World chimney top position for smoke and target marker. */
   chimneyWorld: [number, number, number];
   deliveryRadius: number;
   wallColor: string;
   roofAccent: string;
   trimColor: string;
   delivered: boolean;
-  /** Timestamp/animation progress (0..1) when delivered. */
   deliverPop: number;
 };
 
@@ -76,31 +74,32 @@ const THEME_PALETTES: Record<
     bakery: { width: 8.8, depth: 7.6, wallH: 4.8, roofH: 3.9, wall: '#e39e46', accent: '#2f6d4f', trim: '#fff5e0' },
   },
   alpine: {
-    cottage: { width: 8.8, depth: 7.6, wallH: 4.8, roofH: 4.2, wall: '#7c5338', accent: '#0f766e', trim: '#e0f2fe' },
-    chalet: { width: 9.8, depth: 8.4, wallH: 5.4, roofH: 4.5, wall: '#d6bfa3', accent: '#1e3a5f', trim: '#38bdf8' },
-    gingerbread: { width: 8.4, depth: 7.8, wallH: 4.6, roofH: 3.9, wall: '#0284c7', accent: '#f8fafc', trim: '#bae6fd' },
-    manor: { width: 10.8, depth: 8.8, wallH: 6.4, roofH: 4.6, wall: '#334155', accent: '#14b8a6', trim: '#f0fdfa' },
-    bakery: { width: 8.8, depth: 7.6, wallH: 5.0, roofH: 4.1, wall: '#b47b48', accent: '#0369a1', trim: '#fef9c3' },
+    cottage: { width: 8.4, depth: 8.4, wallH: 5.4, roofH: 5.8, wall: '#6d4428', accent: '#0f766e', trim: '#e0f2fe' },
+    chalet: { width: 9.6, depth: 8.6, wallH: 6.0, roofH: 6.2, wall: '#bfa07a', accent: '#0369a1', trim: '#7dd3fc' },
+    gingerbread: { width: 8.2, depth: 8.2, wallH: 5.2, roofH: 5.5, wall: '#1e3a5f', accent: '#38bdf8', trim: '#f8fafc' },
+    manor: { width: 10.4, depth: 9.0, wallH: 6.8, roofH: 6.4, wall: '#334155', accent: '#14b8a6', trim: '#f0fdfa' },
+    bakery: { width: 8.8, depth: 8.0, wallH: 5.5, roofH: 5.6, wall: '#8d5b34', accent: '#0284c7', trim: '#e0f2fe' },
   },
   candy: {
-    cottage: { width: 8.6, depth: 7.4, wallH: 4.6, roofH: 3.8, wall: '#f43f5e', accent: '#fde047', trim: '#ffffff' },
-    chalet: { width: 9.4, depth: 8.2, wallH: 5.1, roofH: 4.0, wall: '#c084fc', accent: '#ec4899', trim: '#fff1f2' },
-    gingerbread: { width: 8.8, depth: 8.0, wallH: 4.8, roofH: 3.9, wall: '#d97706', accent: '#f472b6', trim: '#ffffff' },
-    manor: { width: 10.4, depth: 8.8, wallH: 6.0, roofH: 4.2, wall: '#2dd4bf', accent: '#f43f5e', trim: '#fef08a' },
-    bakery: { width: 8.8, depth: 7.6, wallH: 4.9, roofH: 3.9, wall: '#fb7185', accent: '#38bdf8', trim: '#fffbeb' },
+    cottage: { width: 8.8, depth: 8.8, wallH: 4.8, roofH: 4.2, wall: '#f43f5e', accent: '#fde047', trim: '#ffffff' },
+    chalet: { width: 9.2, depth: 9.2, wallH: 5.2, roofH: 4.5, wall: '#a855f7', accent: '#f472b6', trim: '#fff1f2' },
+    gingerbread: { width: 8.8, depth: 8.8, wallH: 5.0, roofH: 4.4, wall: '#fb923c', accent: '#ec4899', trim: '#ffffff' },
+    manor: { width: 10.0, depth: 10.0, wallH: 5.8, roofH: 4.8, wall: '#14b8a6', accent: '#f43f5e', trim: '#fef08a' },
+    bakery: { width: 8.8, depth: 8.8, wallH: 5.0, roofH: 4.3, wall: '#ec4899', accent: '#38bdf8', trim: '#fffbeb' },
   },
   boss: {
-    cottage: { width: 9.0, depth: 8.0, wallH: 5.2, roofH: 3.8, wall: '#334155', accent: '#dc2626', trim: '#fbbf24' },
-    chalet: { width: 9.4, depth: 8.2, wallH: 5.4, roofH: 4.0, wall: '#475569', accent: '#ea580c', trim: '#fde047' },
-    gingerbread: { width: 8.8, depth: 8.0, wallH: 5.0, roofH: 3.8, wall: '#1e293b', accent: '#f59e0b', trim: '#ef4444' },
-    manor: { width: 10.2, depth: 8.6, wallH: 6.0, roofH: 4.2, wall: '#27272a', accent: '#b91c1c', trim: '#fde047' },
-    bakery: { width: 9.0, depth: 7.8, wallH: 5.2, roofH: 3.9, wall: '#3f3f46', accent: '#f97316', trim: '#fef08a' },
+    cottage: { width: 9.2, depth: 9.2, wallH: 7.4, roofH: 2.2, wall: '#334155', accent: '#dc2626', trim: '#fbbf24' },
+    chalet: { width: 9.6, depth: 9.6, wallH: 7.8, roofH: 2.2, wall: '#3f3f46', accent: '#ea580c', trim: '#fde047' },
+    gingerbread: { width: 9.0, depth: 9.0, wallH: 7.2, roofH: 2.2, wall: '#1e293b', accent: '#ef4444', trim: '#f59e0b' },
+    manor: { width: 10.2, depth: 10.2, wallH: 8.4, roofH: 2.4, wall: '#27272a', accent: '#b91c1c', trim: '#fde047' },
+    bakery: { width: 9.2, depth: 9.2, wallH: 7.6, roofH: 2.2, wall: '#475569', accent: '#f97316', trim: '#fef08a' },
   },
 };
 
 const STYLES: HouseStyle[] = ['cottage', 'chalet', 'gingerbread', 'manor', 'bakery'];
 
-const HOUSE_SLOTS: Array<{ x: number; z: number; yaw: number }> = [
+// Level 1: Classic Town Square + Cross Avenues
+const VILLAGE_SLOTS: Array<{ x: number; z: number; yaw: number }> = [
   { x: -24, z: -22, yaw: Math.PI * 0.25 },
   { x: 24, z: -22, yaw: -Math.PI * 0.25 },
   { x: -25, z: 22, yaw: Math.PI * 0.75 },
@@ -119,43 +118,85 @@ const HOUSE_SLOTS: Array<{ x: number; z: number; yaw: number }> = [
   { x: 56, z: 62, yaw: -Math.PI * 0.2 },
 ];
 
-const BOSS_RING_SLOTS: Array<{ x: number; z: number; yaw: number }> = [
-  { x: 0, z: -56, yaw: 0 },
-  { x: 50, z: -28, yaw: -Math.PI * 0.33 },
-  { x: 50, z: 28, yaw: -Math.PI * 0.67 },
-  { x: 0, z: 56, yaw: Math.PI },
-  { x: -50, z: 28, yaw: Math.PI * 0.67 },
-  { x: -50, z: -28, yaw: Math.PI * 0.33 },
+// Level 2: Twin River Gorge West & East Alpine Banks
+const ALPINE_SLOTS: Array<{ x: number; z: number; yaw: number }> = [
+  { x: -32, z: -58, yaw: Math.PI * 0.5 },
+  { x: -34, z: -28, yaw: Math.PI * 0.5 },
+  { x: -32, z: 4, yaw: Math.PI * 0.5 },
+  { x: -34, z: 36, yaw: Math.PI * 0.5 },
+  { x: -66, z: -42, yaw: Math.PI * 0.35 },
+  { x: -66, z: 18, yaw: Math.PI * 0.65 },
+  { x: 32, z: -58, yaw: -Math.PI * 0.5 },
+  { x: 34, z: -28, yaw: -Math.PI * 0.5 },
+  { x: 32, z: 4, yaw: -Math.PI * 0.5 },
+  { x: 34, z: 36, yaw: -Math.PI * 0.5 },
+  { x: 66, z: -42, yaw: -Math.PI * 0.35 },
+  { x: 66, z: 18, yaw: -Math.PI * 0.65 },
 ];
+
+// Level 3: Twin Concentric Peppermint Rings & Diagonal Star Spokes
+const CANDY_SLOTS: Array<{ x: number; z: number; yaw: number }> = Array.from({ length: 14 }, (_, i) => {
+  const isInner = i < 6;
+  const ringIdx = isInner ? i : i - 6;
+  const ringCount = isInner ? 6 : 8;
+  const r = isInner ? 30 : 62;
+  const angle = (ringIdx / ringCount) * Math.PI * 2 + (isInner ? 0 : Math.PI / 8);
+  const x = Math.cos(angle) * r;
+  const z = Math.sin(angle) * r;
+  return { x, z, yaw: Math.atan2(-x, -z) };
+});
+
+// Level 4: 8 Octagonal Fortress Watchtowers around Mount Crumpit Caldera
+const BOSS_SLOTS: Array<{ x: number; z: number; yaw: number }> = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i / 8) * Math.PI * 2;
+  const r = 58;
+  const x = Math.cos(angle) * r;
+  const z = Math.sin(angle) * r;
+  return { x, z, yaw: Math.atan2(-x, -z) };
+});
+
+const ROOF_SHAPE_BY_THEME: Record<SceneTheme, RoofShape> = {
+  village: 'pitched',
+  alpine: 'steep',
+  candy: 'dome',
+  boss: 'fortress',
+};
 
 export function createHouses(count = WORLD.houseCount, theme: SceneTheme = 'village'): HouseTarget[] {
   const palette = THEME_PALETTES[theme];
-  const slots = theme === 'boss' ? BOSS_RING_SLOTS.slice(0, count) : HOUSE_SLOTS.slice(0, count);
-  const alpineShift = theme === 'alpine' ? 1.06 : 1;
+  const pool =
+    theme === 'alpine'
+      ? ALPINE_SLOTS
+      : theme === 'candy'
+        ? CANDY_SLOTS
+        : theme === 'boss'
+          ? BOSS_SLOTS
+          : VILLAGE_SLOTS;
+  const slots = pool.slice(0, count);
+  const roofShape = ROOF_SHAPE_BY_THEME[theme];
 
   return slots.map((slot, idx) => {
     const style = STYLES[idx % STYLES.length];
     const spec = palette[style];
     const cx = spec.width * 0.24 * (idx % 2 === 0 ? 1 : -1);
     const cz = -spec.depth * 0.12;
-    const x = slot.x * alpineShift;
-    const z = slot.z * alpineShift;
     const chimneyTopY = spec.wallH + spec.roofH * 0.95 + 1.1;
     const cos = Math.cos(slot.yaw);
     const sin = Math.sin(slot.yaw);
-    const wx = x + cx * cos + cz * sin;
-    const wz = z - cx * sin + cz * cos;
+    const wx = slot.x + cx * cos + cz * sin;
+    const wz = slot.z - cx * sin + cz * cos;
     return {
       id: idx,
       style,
-      x,
-      z,
+      roofShape,
+      x: slot.x,
+      z: slot.z,
       yaw: slot.yaw,
       width: spec.width,
       depth: spec.depth,
       wallHeight: spec.wallH,
       roofHeight: spec.roofH,
-      roofY: spec.wallH + spec.roofH * 0.65,
+      roofY: spec.wallH + (roofShape === 'fortress' ? 0.6 : spec.roofH * 0.65),
       chimneyLocal: [cx, chimneyTopY, cz],
       chimneyWorld: [wx, chimneyTopY, wz],
       deliveryRadius: theme === 'boss' ? 8.8 : 7.8,
@@ -189,8 +230,9 @@ export function createVillageProps(houses: HouseTarget[], theme: SceneTheme = 'v
   const lamps: StreetLamp[] = [];
 
   const nearRoadOrHouse = (x: number, z: number, minHouseDist: number) => {
-    if (Math.hypot(x, z) < (theme === 'boss' ? 22 : 12)) return true;
-    if (Math.abs(x) < 6.5 || Math.abs(z) < 6.5) return true;
+    if (Math.hypot(x, z) < (theme === 'boss' ? 26 : 15)) return true;
+    if (theme === 'alpine' && Math.abs(x) < 16) return true; // Keep river gorge clear of trees
+    if (theme === 'village' && (Math.abs(x) < 7 || Math.abs(z) < 7)) return true;
     for (const h of houses) {
       if (Math.hypot(x - h.x, z - h.z) < minHouseDist) return true;
     }
@@ -209,24 +251,35 @@ export function createVillageProps(houses: HouseTarget[], theme: SceneTheme = 'v
     } else {
       x = rand(-84, 84);
       z = rand(-84, 84);
-      if (nearRoadOrHouse(x, z, 10)) continue;
+      if (nearRoadOrHouse(x, z, 11)) continue;
     }
     trees.push({
       x,
       z,
-      scale: (theme === 'alpine' ? 1.15 : 1) * rand(0.85, 1.55),
+      scale: (theme === 'alpine' ? 1.25 : theme === 'boss' ? 0.9 : 1) * rand(0.85, 1.55),
       yaw: rand(0, Math.PI * 2),
       variant: (i % 3) as 0 | 1 | 2,
     });
   }
 
-  const lampOffsets = [-76, -52, -32, -14, 14, 32, 52, 76];
-  for (const d of lampOffsets) {
-    lamps.push({ x: -6.2, z: d, yaw: Math.PI * 0.5 });
-    lamps.push({ x: 6.2, z: d, yaw: -Math.PI * 0.5 });
-    if (Math.abs(d) > 16) {
-      lamps.push({ x: d, z: -6.2, yaw: 0 });
-      lamps.push({ x: d, z: 6.2, yaw: Math.PI });
+  if (theme === 'village') {
+    for (const d of [-76, -52, -32, -14, 14, 32, 52, 76]) {
+      lamps.push({ x: -6.2, z: d, yaw: Math.PI * 0.5 });
+      lamps.push({ x: 6.2, z: d, yaw: -Math.PI * 0.5 });
+      if (Math.abs(d) > 16) {
+        lamps.push({ x: d, z: -6.2, yaw: 0 });
+        lamps.push({ x: d, z: 6.2, yaw: Math.PI });
+      }
+    }
+  } else if (theme === 'alpine') {
+    for (const d of [-66, -42, -18, 18, 42, 66]) {
+      lamps.push({ x: -15.5, z: d, yaw: Math.PI * 0.5 });
+      lamps.push({ x: 15.5, z: d, yaw: -Math.PI * 0.5 });
+    }
+  } else {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      lamps.push({ x: Math.cos(a) * 44, z: Math.sin(a) * 44, yaw: -a });
     }
   }
 
@@ -242,21 +295,6 @@ export function createVillageProps(houses: HouseTarget[], theme: SceneTheme = 'v
     });
   }
 
-  for (const [sx, sz] of [
-    [-9.5, -9.5],
-    [9.5, -9.5],
-    [-9.5, 9.5],
-    [9.5, 9.5],
-  ]) {
-    props.push({
-      x: sx,
-      z: sz,
-      yaw: Math.atan2(-sx, -sz),
-      scale: 1.15,
-      kind: theme === 'candy' ? 'candyCane' : 'snowman',
-    });
-  }
-
   return { trees, lamps, props };
 }
 
@@ -267,7 +305,6 @@ export function regenerateVillageProps(target: VillagePropsBundle, houses: House
   target.props = next.props;
 }
 
-/** Returns the highest rooftop obstacle height directly beneath (x, z), or 0 if clear. */
 export function rooftopClearanceAt(x: number, z: number, houses: HouseTarget[]): number {
   let maxY = 0;
   for (const h of houses) {

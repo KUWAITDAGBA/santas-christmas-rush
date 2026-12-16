@@ -1,12 +1,19 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getAimTarget, type GrinchUnit } from '../../game/grinch';
+import { getAimTarget, type EnemyKind, type GrinchUnit } from '../../game/grinch';
 import { game, grinch, sleigh } from '../../game/state';
 
-const MAX_SHOTS = 36;
+const MAX_SHOTS = 44;
 const MAX_ROCKS = 14;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+
+const SHOT_COLORS: Record<EnemyKind, string> = {
+  grinch: '#a3e635',
+  scrooge: '#fbbf24',
+  cookie: '#d97706',
+  boss: '#f43f5e',
+};
 
 function GrinchModel({ unit }: { unit: GrinchUnit }) {
   const rootRef = useRef<THREE.Group>(null);
@@ -18,7 +25,9 @@ function GrinchModel({ unit }: { unit: GrinchUnit }) {
   const dizzyStarsRef = useRef<THREE.Group>(null);
   const beaconRingRef = useRef<THREE.Mesh>(null);
 
-  const unitScale = unit.isBoss ? 2.35 : 1;
+  const unitScale = unit.isBoss ? 2.35 : unit.kind === 'cookie' ? 1.12 : 1;
+  const isScrooge = unit.kind === 'scrooge';
+  const isCookie = unit.kind === 'cookie';
 
   useFrame(({ clock }) => {
     const visibleInScene = game.phase !== 'menu' && game.phase !== 'howto' && game.phase !== 'workshop' && game.phase !== 'levels';
@@ -47,7 +56,7 @@ function GrinchModel({ unit }: { unit: GrinchUnit }) {
     } else {
       const lean = unit.dodgeTimer > 0 ? 0.28 * unit.strafeSign : 0;
       body.rotation.set(unit.recoilTimer > 0 ? -0.22 : 0.08, 0, lean);
-      body.position.set(0, Math.abs(Math.sin(unit.walkPhase)) * 0.2, 0);
+      body.position.set(0, Math.abs(Math.sin(unit.walkPhase)) * (isCookie ? 0.28 : 0.2), 0);
       if (dizzyStarsRef.current) dizzyStarsRef.current.visible = false;
       if (beaconRingRef.current) {
         beaconRingRef.current.visible = true;
@@ -75,16 +84,15 @@ function GrinchModel({ unit }: { unit: GrinchUnit }) {
     }
   });
 
+  const ringColor = unit.isBoss ? '#ef4444' : isScrooge ? '#fbbf24' : isCookie ? '#38bdf8' : '#84cc16';
+  const furColor = isCookie ? '#2563eb' : isScrooge ? '#1e293b' : unit.isBoss ? '#449922' : '#58b331';
+  const legColor = isCookie ? '#1d4ed8' : isScrooge ? '#0f172a' : '#4d9e2a';
+
   return (
     <group ref={rootRef}>
       <mesh ref={beaconRingRef} position={[0, 0.1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[2.1, 2.75, 28]} />
-        <meshBasicMaterial
-          color={unit.isBoss ? '#ef4444' : '#84cc16'}
-          transparent
-          opacity={unit.isBoss ? 0.85 : 0.7}
-          side={THREE.DoubleSide}
-        />
+        <meshBasicMaterial color={ringColor} transparent opacity={0.78} side={THREE.DoubleSide} />
       </mesh>
 
       <group ref={dizzyStarsRef} position={[0, 1.85, 0]} visible={false}>
@@ -102,27 +110,56 @@ function GrinchModel({ unit }: { unit: GrinchUnit }) {
       <group ref={bodyRef}>
         <mesh ref={leftLegRef} position={[-0.36, 0.55, 0]} castShadow>
           <capsuleGeometry args={[0.18, 0.55, 6, 8]} />
-          <meshStandardMaterial color={unit.isBoss ? '#3b7d1e' : '#4d9e2a'} roughness={0.8} />
+          <meshStandardMaterial color={legColor} roughness={0.8} />
         </mesh>
         <mesh ref={rightLegRef} position={[0.36, 0.55, 0]} castShadow>
           <capsuleGeometry args={[0.18, 0.55, 6, 8]} />
-          <meshStandardMaterial color={unit.isBoss ? '#3b7d1e' : '#4d9e2a'} roughness={0.8} />
+          <meshStandardMaterial color={legColor} roughness={0.8} />
         </mesh>
 
+        {/* Torso */}
         <mesh position={[0, 1.55, 0]} castShadow>
-          <capsuleGeometry args={[0.62, 0.85, 8, 12]} />
-          <meshStandardMaterial color={unit.isBoss ? '#449922' : '#58b331'} roughness={0.75} />
-        </mesh>
-        <mesh position={[0, 1.32, 0]}>
-          <cylinderGeometry args={[0.64, 0.68, 0.65, 12]} />
-          <meshStandardMaterial color={unit.isBoss ? '#7f1d1d' : '#dc2626'} roughness={0.5} />
-        </mesh>
-        <mesh position={[0, 1.65, 0]}>
-          <torusGeometry args={[0.56, 0.14, 8, 14]} />
-          <meshStandardMaterial color={unit.isBoss ? '#fde047' : '#f8fafc'} roughness={0.6} />
+          <capsuleGeometry args={[isCookie ? 0.72 : 0.62, 0.85, 8, 12]} />
+          <meshStandardMaterial color={furColor} roughness={0.78} />
         </mesh>
 
-        {/* Boss Armored Shoulders & Jetpack */}
+        {isScrooge ? (
+          /* Scrooge Crimson Scarf + Gold Vest Buttons */
+          <>
+            <mesh position={[0, 2.02, 0]}>
+              <torusGeometry args={[0.52, 0.14, 8, 14]} />
+              <meshStandardMaterial color="#dc2626" roughness={0.6} />
+            </mesh>
+            <mesh position={[0.22, 1.65, 0.56]}>
+              <boxGeometry args={[0.22, 0.65, 0.1]} />
+              <meshStandardMaterial color="#dc2626" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 1.5, 0.6]}>
+              <sphereGeometry args={[0.1, 8, 8]} />
+              <meshStandardMaterial color="#fbbf24" metalness={0.6} roughness={0.3} />
+            </mesh>
+          </>
+        ) : isCookie ? (
+          /* Cookie Monster Belly & Giant Chocolate Chip Cookie Held */
+          <mesh position={[-0.35, 1.65, 0.58]} rotation={[0.4, 0.2, 0]}>
+            <cylinderGeometry args={[0.36, 0.36, 0.14, 12]} />
+            <meshStandardMaterial color="#d97706" roughness={0.8} />
+          </mesh>
+        ) : (
+          /* Grinch / Boss Red Suit & Fur Collar */
+          <>
+            <mesh position={[0, 1.32, 0]}>
+              <cylinderGeometry args={[0.64, 0.68, 0.65, 12]} />
+              <meshStandardMaterial color={unit.isBoss ? '#7f1d1d' : '#dc2626'} roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 1.65, 0]}>
+              <torusGeometry args={[0.56, 0.14, 8, 14]} />
+              <meshStandardMaterial color={unit.isBoss ? '#fde047' : '#f8fafc'} roughness={0.6} />
+            </mesh>
+          </>
+        )}
+
+        {/* Boss Armored Shoulders */}
         {unit.isBoss && (
           <>
             <mesh position={[-0.72, 1.95, 0]} castShadow>
@@ -136,52 +173,111 @@ function GrinchModel({ unit }: { unit: GrinchUnit }) {
           </>
         )}
 
+        {/* Head */}
         <group position={[0, 2.55, 0]}>
           <mesh castShadow>
-            <sphereGeometry args={[0.52, 14, 12]} />
-            <meshStandardMaterial color="#5ec234" roughness={0.7} />
+            <sphereGeometry args={[0.54, 14, 12]} />
+            <meshStandardMaterial
+              color={isCookie ? '#2563eb' : isScrooge ? '#fed7aa' : '#5ec234'}
+              roughness={0.7}
+            />
           </mesh>
-          <mesh position={[0, 0.56, 0]}>
-            <coneGeometry args={[0.2, 0.4, 8]} />
-            <meshStandardMaterial color="#4d9e2a" roughness={0.8} />
-          </mesh>
-          {/* Boss King Crown */}
-          {unit.isBoss && (
-            <mesh position={[0, 0.52, 0]}>
-              <cylinderGeometry args={[0.45, 0.34, 0.28, 6]} />
-              <meshStandardMaterial color="#fbbf24" emissive="#d97706" emissiveIntensity={0.45} metalness={0.65} roughness={0.25} />
-            </mesh>
+
+          {isScrooge ? (
+            /* Ebenezer Scrooge: tall black top hat with gold band + sideburns */
+            <>
+              <mesh position={[0, 0.45, 0]}>
+                <cylinderGeometry args={[0.68, 0.68, 0.08, 14]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, 0.82, 0]}>
+                <cylinderGeometry args={[0.42, 0.4, 0.7, 14]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, 0.56, 0]}>
+                <cylinderGeometry args={[0.43, 0.43, 0.12, 14]} />
+                <meshStandardMaterial color="#fbbf24" metalness={0.5} roughness={0.3} />
+              </mesh>
+              {[-0.45, 0.45].map((sx, idx) => (
+                <mesh key={idx} position={[sx, -0.08, 0.18]}>
+                  <sphereGeometry args={[0.2, 8, 8]} />
+                  <meshStandardMaterial color="#e2e8f0" roughness={0.9} />
+                </mesh>
+              ))}
+            </>
+          ) : isCookie ? (
+            /* Cookie Monster: big goofy googly eyes & dark gaping cookie mouth */
+            <>
+              {[-0.2, 0.2].map((ex, idx) => (
+                <group key={idx} position={[ex, 0.45, 0.34]}>
+                  <mesh>
+                    <sphereGeometry args={[0.19, 10, 10]} />
+                    <meshStandardMaterial color="#ffffff" roughness={0.3} />
+                  </mesh>
+                  <mesh position={[idx === 0 ? 0.05 : -0.05, idx === 0 ? 0.04 : -0.03, 0.15]}>
+                    <sphereGeometry args={[0.075, 8, 8]} />
+                    <meshStandardMaterial color="#0f172a" />
+                  </mesh>
+                </group>
+              ))}
+              <mesh position={[0, -0.1, 0.44]}>
+                <boxGeometry args={[0.62, 0.26, 0.2]} />
+                <meshStandardMaterial color="#090d16" roughness={0.9} />
+              </mesh>
+            </>
+          ) : (
+            /* Grinch / Boss spiky hair & crown */
+            <>
+              <mesh position={[0, 0.56, 0]}>
+                <coneGeometry args={[0.2, 0.4, 8]} />
+                <meshStandardMaterial color="#4d9e2a" roughness={0.8} />
+              </mesh>
+              {unit.isBoss && (
+                <mesh position={[0, 0.52, 0]}>
+                  <cylinderGeometry args={[0.45, 0.34, 0.28, 6]} />
+                  <meshStandardMaterial color="#fbbf24" emissive="#d97706" emissiveIntensity={0.45} metalness={0.65} roughness={0.25} />
+                </mesh>
+              )}
+            </>
           )}
-          {[-0.18, 0.18].map((ex, i) => (
-            <group key={i} position={[ex, 0.08, 0.44]}>
-              <mesh>
-                <sphereGeometry args={[0.095, 8, 8]} />
-                <meshStandardMaterial color={unit.isBoss ? '#fca5a5' : '#fef08a'} emissive={unit.isBoss ? '#ef4444' : '#facc15'} emissiveIntensity={0.85} />
-              </mesh>
-              <mesh position={[0, 0, 0.07]}>
-                <sphereGeometry args={[0.045, 6, 6]} />
-                <meshStandardMaterial color="#1e293b" />
-              </mesh>
-              <mesh position={[0, 0.14, 0.02]} rotation={[0, 0, i === 0 ? -0.38 : 0.38]}>
-                <boxGeometry args={[0.24, 0.06, 0.06]} />
-                <meshStandardMaterial color="#1f4e13" />
-              </mesh>
-            </group>
-          ))}
+
+          {/* Normal / Scrooge Eyes (Cookie Monster has custom googly eyes above) */}
+          {!isCookie &&
+            [-0.18, 0.18].map((ex, i) => (
+              <group key={i} position={[ex, 0.08, 0.44]}>
+                <mesh>
+                  <sphereGeometry args={[0.095, 8, 8]} />
+                  <meshStandardMaterial
+                    color={unit.isBoss ? '#fca5a5' : isScrooge ? '#ffffff' : '#fef08a'}
+                    emissive={unit.isBoss ? '#ef4444' : '#facc15'}
+                    emissiveIntensity={isScrooge ? 0.2 : 0.85}
+                  />
+                </mesh>
+                <mesh position={[0, 0, 0.07]}>
+                  <sphereGeometry args={[0.045, 6, 6]} />
+                  <meshStandardMaterial color="#1e293b" />
+                </mesh>
+                <mesh position={[0, 0.14, 0.02]} rotation={[0, 0, i === 0 ? -0.38 : 0.38]}>
+                  <boxGeometry args={[0.24, 0.06, 0.06]} />
+                  <meshStandardMaterial color={isScrooge ? '#e2e8f0' : '#1f4e13'} />
+                </mesh>
+              </group>
+            ))}
         </group>
 
+        {/* Blaster / Cane / Cookie Launcher */}
         <group ref={launcherRef} position={[0.62, 1.75, 0.35]} rotation={[-0.45, 0, 0]}>
           <mesh castShadow>
             <cylinderGeometry args={[0.18, 0.24, 1.25, 10]} />
-            <meshStandardMaterial color="#334155" metalness={0.4} roughness={0.45} />
+            <meshStandardMaterial color={isScrooge ? '#b45309' : isCookie ? '#1e40af' : '#334155'} metalness={0.4} roughness={0.45} />
           </mesh>
           <mesh position={[0, 0.62, 0]}>
             <torusGeometry args={[0.2, 0.05, 6, 12]} />
-            <meshStandardMaterial color={unit.isBoss ? '#ef4444' : '#84cc16'} emissive={unit.isBoss ? '#dc2626' : '#65a30d'} emissiveIntensity={0.8} />
+            <meshStandardMaterial color={ringColor} emissive={ringColor} emissiveIntensity={0.8} />
           </mesh>
           <mesh ref={chargeGlowRef} position={[0, 0.72, 0]} visible={false}>
             <sphereGeometry args={[0.32, 10, 10]} />
-            <meshBasicMaterial color={unit.isBoss ? '#f87171' : '#bef264'} transparent opacity={0.85} />
+            <meshBasicMaterial color={ringColor} transparent opacity={0.85} />
           </mesh>
         </group>
       </group>
@@ -230,10 +326,10 @@ export function Grinch() {
         }
         tmp.q.identity();
         tmp.p.set(s.x, s.y, s.z);
-        const sc = (s.isBossShot ? 1.45 : 1) * (1 + Math.sin(clock.elapsedTime * 16 + i) * 0.12);
+        const sc = (s.isBossShot ? 1.45 : s.shotKind === 'cookie' ? 1.22 : 1) * (1 + Math.sin(clock.elapsedTime * 16 + i) * 0.12);
         tmp.s.setScalar(sc);
         shotsIm.setMatrixAt(i, tmp.m.compose(tmp.p, tmp.q, tmp.s));
-        shotsIm.setColorAt(i, tmp.col.set(s.isBossShot ? '#f43f5e' : '#a3e635'));
+        shotsIm.setColorAt(i, tmp.col.set(SHOT_COLORS[s.shotKind]));
       }
       shotsIm.instanceMatrix.needsUpdate = true;
       if (shotsIm.instanceColor) shotsIm.instanceColor.needsUpdate = true;
@@ -265,7 +361,6 @@ export function Grinch() {
         <GrinchModel key={`${game.levelId}-${u.id}`} unit={u} />
       ))}
 
-      {/* Smart Lock-On Reticle on ground under targeted Grinch / Boss */}
       <mesh ref={aimRingRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <ringGeometry args={[3.1, 3.6, 4]} />
         <meshBasicMaterial color="#fde047" transparent opacity={0.9} side={THREE.DoubleSide} />
@@ -273,7 +368,7 @@ export function Grinch() {
 
       <instancedMesh ref={shotsRef} args={[undefined, undefined, MAX_SHOTS]} frustumCulled={false}>
         <sphereGeometry args={[0.58, 10, 10]} />
-        <meshStandardMaterial emissive="#84cc16" emissiveIntensity={1.5} roughness={0.2} />
+        <meshStandardMaterial emissive="#fbbf24" emissiveIntensity={0.65} roughness={0.25} />
       </instancedMesh>
 
       <instancedMesh ref={rocksRef} args={[undefined, undefined, MAX_ROCKS]} frustumCulled={false} castShadow>

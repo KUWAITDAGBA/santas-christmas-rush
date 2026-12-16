@@ -174,17 +174,23 @@ export function GameMenus() {
                     <h3 className="mt-2 font-festive text-lg font-bold text-white">{Text.levels[lvl.nameKey]}</h3>
                     <p className="mt-1 text-xs leading-relaxed text-slate-300">{Text.levels[lvl.descKey]}</p>
                     <div className="mt-2 text-[11px] font-semibold text-amber-200/90">
-                      {lvl.isBossLevel
-                        ? t(Text.levels.bossStatsRow, {
-                            houses: lvl.houseCount,
-                            grinches: lvl.grinchCount,
-                            coins: lvl.clearCoinBonus,
-                          })
-                        : t(Text.levels.statsRow, {
-                            houses: lvl.houseCount,
-                            grinches: lvl.grinchCount,
-                            coins: lvl.clearCoinBonus,
-                          })}
+                      {(() => {
+                        const parts = [`${lvl.villainRoster.grinch} Grinches`];
+                        if (lvl.villainRoster.scrooge > 0) parts.push(`${lvl.villainRoster.scrooge} Scrooge`);
+                        if (lvl.villainRoster.cookie > 0) parts.push(`${lvl.villainRoster.cookie} Cookie Monster`);
+                        const roster = parts.join(' + ');
+                        return lvl.isBossLevel
+                          ? t(Text.levels.bossStatsRow, {
+                              houses: lvl.houseCount,
+                              roster,
+                              coins: lvl.clearCoinBonus,
+                            })
+                          : t(Text.levels.statsRow, {
+                              houses: lvl.houseCount,
+                              roster,
+                              coins: lvl.clearCoinBonus,
+                            });
+                      })()}
                     </div>
                   </div>
 

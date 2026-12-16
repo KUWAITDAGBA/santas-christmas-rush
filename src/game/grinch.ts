@@ -3,10 +3,12 @@ import type { LevelConfig } from './levels';
 import { getRockUpgrade, type RockUpgrade } from './upgrades';
 import type { HouseTarget } from './village';
 
+export type EnemyKind = 'grinch' | 'scrooge' | 'cookie' | 'boss';
 export type GrinchStatus = 'active' | 'knocked_out' | 'defeated';
 
 export type GrinchUnit = {
   id: number;
+  kind: EnemyKind;
   isBoss: boolean;
   homeX: number;
   homeZ: number;
@@ -34,6 +36,7 @@ export type GrinchUnit = {
 
 export type GrinchShot = {
   id: number;
+  shotKind: EnemyKind;
   isBossShot: boolean;
   x: number;
   y: number;
@@ -71,23 +74,29 @@ export type GrinchManagerState = {
   nextId: number;
 };
 
-const GRINCH_SPAWNS: Array<{ x: number; z: number; initialFire: number }> = [
-  { x: 0, z: -18, initialFire: 2.2 },
-  { x: -38, z: 18, initialFire: 3.0 },
-  { x: 38, z: 18, initialFire: 3.6 },
-  { x: 0, z: -46, initialFire: 2.7 },
+const SPAWN_SLOTS: Array<{ x: number; z: number; initialFire: number }> = [
+  { x: 0, z: -18, initialFire: 2.1 },
+  { x: -38, z: 18, initialFire: 2.8 },
+  { x: 38, z: 18, initialFire: 3.4 },
+  { x: 0, z: -48, initialFire: 2.5 },
+  { x: -48, z: -36, initialFire: 3.2 },
+  { x: 48, z: -36, initialFire: 2.9 },
+  { x: -46, z: 46, initialFire: 3.5 },
+  { x: 46, z: 46, initialFire: 2.4 },
 ];
 
 function makeUnit(
   id: number,
+  kind: EnemyKind,
   x: number,
   z: number,
   initialFire: number,
-  isBoss = false,
-  maxHp = GRINCH.maxHp,
+  maxHp: number,
 ): GrinchUnit {
+  const isBoss = kind === 'boss';
   return {
     id,
+    kind,
     isBoss,
     homeX: x,
     homeZ: z,
@@ -101,8 +110,8 @@ function makeUnit(
     knockoutTimer: 0,
     fireTimer: initialFire,
     walkPhase: id * 1.1,
-    patrolAngle: id * 1.57,
-    patrolSpeed: isBoss ? 0.65 : 0.75 + (id % 3) * 0.14,
+    patrolAngle: id * 1.37,
+    patrolSpeed: isBoss ? 0.72 : kind === 'cookie' ? 1.05 : kind === 'scrooge' ? 0.92 : 0.78 + (id % 3) * 0.12,
     strafeSign: id % 2 === 0 ? 1 : -1,
     dodgeTimer: 0,
     dodgeVx: 0,
@@ -115,11 +124,23 @@ function makeUnit(
 }
 
 export function createGrinch(level?: LevelConfig): GrinchManagerState {
-  const count = level ? level.grinchCount : GRINCH.count;
-  const units = GRINCH_SPAWNS.slice(0, count).map((s, idx) => makeUnit(idx + 1, s.x, s.z, s.initialFire));
+  const roster = level?.villainRoster ?? { grinch: GRINCH.count, scrooge: 0, cookie: 0 };
+  const kinds: EnemyKind[] = [
+    ...Array.from({ length: roster.grinch }, (): EnemyKind => 'grinch'),
+    ...Array.from({ length: roster.scrooge }, (): EnemyKind => 'scrooge'),
+    ...Array.from({ length: roster.cookie }, (): EnemyKind => 'cookie'),
+  ];
+
+  const units = kinds.map((kind, idx) => {
+    const slot = SPAWN_SLOTS[idx % SPAWN_SLOTS.length];
+    const hp = kind === 'grinch' ? GRINCH.maxHp : 3;
+    return makeUnit(idx + 1, kind, slot.x, slot.z, slot.initialFire, hp);
+  });
+
   if (level?.isBossLevel) {
-    units.push(makeUnit(99, 0, -32, 2.0, true, level.bossHp));
+    units.push(makeUnit(99, 'boss', 0, -32, 2.0, level.bossHp));
   }
+
   return {
     units,
     shots: [],
@@ -147,7 +168,7 @@ export function getAimTarget(
   g: GrinchManagerState,
   sleighPos: { x: number; y: number; z: number },
 ): GrinchUnit | null {
-  let bestDist = 52;
+  let bestDist = 54;
   let target: GrinchUnit | null = null;
   for (const u of g.units) {
     if (u.status !== 'active') continue;
@@ -279,7 +300,6 @@ export function stepGrinch(
       continue;
     }
 
-    // Active dodge reaction when an incoming rock gets close
     if (u.dodgeTimer <= 0 && u.stunTimer <= 0) {
       for (const r of g.rocks) {
         if (r.y < 8 && Math.hypot(r.x - u.x, r.z - u.z) < 15) {
@@ -287,9 +307,8 @@ export function stepGrinch(
             const rx = u.x - r.x;
             const rz = u.z - r.z;
             const len = Math.hypot(rx, rz) || 1;
-            // Sidestep perpendicular + slightly away from rock trajectory
-            u.dodgeVx = (-rz / len) * u.strafeSign * (u.isBoss ? 22 : 16);
-            u.dodgeVz = (rx / len) * u.strafeSign * (u.isBoss ? 22 : 16);
+            u.dodgeVx = (-rz / len) * u.strafeSign * (u.isBoss ? 22 : u.kind === 'cookie' ? 19 : 16);
+            u.dodgeVz = (rx / len) * u.strafeSign * (u.isBoss ? 22 : u.kind === 'cookie' ? 19 : 16);
             u.dodgeTimer = 0.42;
             u.leapPhase = Math.PI;
           }
@@ -303,21 +322,21 @@ export function stepGrinch(
     const distToSanta = Math.hypot(dx, dz) || 1;
     u.yaw = Math.atan2(dx, dz);
 
-    const speedMul = u.stunTimer > 0 ? 0.38 : 1;
+    const speedMul = (u.stunTimer > 0 ? 0.38 : 1) * (u.kind === 'cookie' ? 1.2 : u.kind === 'scrooge' ? 1.1 : 1);
 
     if (u.dodgeTimer > 0) {
       u.dodgeTimer = Math.max(0, u.dodgeTimer - clampedDt);
       moveUnitWithCollisions(u, u.dodgeVx * clampedDt, u.dodgeVz * clampedDt, houses);
-      u.y = Math.sin((u.dodgeTimer / 0.42) * Math.PI) * (u.isBoss ? 2.4 : 1.5);
+      u.y = Math.sin((u.dodgeTimer / 0.42) * Math.PI) * (u.isBoss ? 2.4 : u.kind === 'cookie' ? 2.1 : 1.5);
       u.walkPhase += clampedDt * 14;
     } else {
-      u.y = 0;
+      // Cookie Monster bounces/hops continuously as he scurries!
+      u.y = u.kind === 'cookie' ? Math.abs(Math.sin(u.walkPhase * 0.6)) * 0.55 : 0;
       u.patrolAngle += clampedDt * u.patrolSpeed * u.strafeSign * speedMul;
 
       if (u.isBoss) {
-        // Boss orbits the central arena & lunges dynamically toward Santa
         const enraged = u.hp <= u.maxHp * 0.5;
-        const moveSpd = bossSpeed * (enraged ? 1.25 : 1) * speedMul;
+        const moveSpd = bossSpeed * (enraged ? 1.25 : 1) * (u.stunTimer > 0 ? 0.4 : 1);
         const orbitR = distToSanta < 75 ? 26 : 36;
         const targetX = Math.cos(u.patrolAngle) * orbitR + sleighPos.x * 0.28;
         const targetZ = Math.sin(u.patrolAngle) * orbitR + sleighPos.z * 0.28;
@@ -327,16 +346,14 @@ export function stepGrinch(
         moveUnitWithCollisions(u, (gx / gd) * moveSpd * clampedDt, (gz / gd) * moveSpd * clampedDt, houses);
         u.walkPhase += clampedDt * 10.5;
       } else {
-        // Grinches continuously roam & patrol between their sector loop and strafing Santa
         const moveSpd = baseSpeed * speedMul;
-        const orbitRadius = 15;
+        const orbitRadius = 16;
         const patrolX = u.homeX + Math.cos(u.patrolAngle) * orbitRadius;
         const patrolZ = u.homeZ + Math.sin(u.patrolAngle) * orbitRadius;
 
         let dirX = 0;
         let dirZ = 0;
         if (distToSanta < 72) {
-          // Active chase + lateral strafe so Grinches visibly weave through streets
           const nx = dx / distToSanta;
           const nz = dz / distToSanta;
           const perpX = -nz * u.strafeSign;
@@ -354,7 +371,7 @@ export function stepGrinch(
       }
     }
 
-    // Shoot upward at Santa's sleigh when within range
+    // Shoot upward at Santa's sleigh
     u.fireTimer -= clampedDt * (u.stunTimer > 0 ? 0.35 : 1);
     if (u.fireTimer <= 0) {
       if (u.isBoss) {
@@ -374,6 +391,7 @@ export function stepGrinch(
             const bSpd = shotSpeed * (enraged ? 1.16 : 1.05);
             g.shots.push({
               id: g.nextId++,
+              shotKind: 'boss',
               isBossShot: true,
               x: u.x,
               y: sy,
@@ -387,21 +405,24 @@ export function stepGrinch(
           res.fired = true;
         }
       } else {
-        u.fireTimer = fireInterval;
-        if (distToSanta < 84) {
+        const kindInterval = u.kind === 'cookie' ? fireInterval * 0.78 : u.kind === 'scrooge' ? fireInterval * 0.85 : fireInterval;
+        u.fireTimer = kindInterval;
+        if (distToSanta < 86) {
           u.recoilTimer = 0.25;
           const sy = 2.4;
           const ty = sleighPos.y - sy;
           const d3 = Math.hypot(dx, ty, dz) || 1;
+          const kSpd = shotSpeed * (u.kind === 'cookie' ? 1.14 : u.kind === 'scrooge' ? 1.08 : 1);
           g.shots.push({
             id: g.nextId++,
+            shotKind: u.kind,
             isBossShot: false,
             x: u.x,
             y: sy,
             z: u.z,
-            vx: (dx / d3) * shotSpeed,
-            vy: (ty / d3) * shotSpeed,
-            vz: (dz / d3) * shotSpeed,
+            vx: (dx / d3) * kSpd,
+            vy: (ty / d3) * kSpd,
+            vz: (dz / d3) * kSpd,
             life: 4.0,
           });
           res.fired = true;
@@ -410,7 +431,7 @@ export function stepGrinch(
     }
   }
 
-  // ---- Step Grinch Shots ----
+  // ---- Step Villain Shots ----
   for (let i = g.shots.length - 1; i >= 0; i--) {
     const s = g.shots[i];
     s.life -= clampedDt;
@@ -467,7 +488,7 @@ export function stepGrinch(
       for (const u of g.units) {
         if (u.status !== 'active') continue;
         const unitRad = (u.isBoss ? GRINCH.rockHitRadius * 1.45 : GRINCH.rockHitRadius) * r.hitRadiusMult;
-        if (Math.hypot(r.x - u.x, r.z - u.z) <= unitRad && r.y <= (u.isBoss ? 6.2 : 4.2)) {
+        if (Math.hypot(r.x - u.x, r.z - u.z) <= unitRad && r.y <= (u.isBoss ? 6.2 : 4.4)) {
           struck = u;
           break;
         }
@@ -489,7 +510,6 @@ export function stepGrinch(
     }
 
     if (r.life <= 0 || r.y <= 0.25) {
-      // Splash ground detonation for explosive upgraded rocks
       if (r.splashRadius > 0) {
         for (const u of g.units) {
           if (u.status === 'active' && Math.hypot(r.x - u.x, r.z - u.z) <= r.splashRadius * 0.85) {

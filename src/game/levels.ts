@@ -1,5 +1,11 @@
 export type SceneTheme = 'village' | 'alpine' | 'candy' | 'boss';
 
+export type VillainRoster = {
+  grinch: number;
+  scrooge: number;
+  cookie: number;
+};
+
 export type LevelConfig = {
   id: number;
   theme: SceneTheme;
@@ -9,6 +15,8 @@ export type LevelConfig = {
   houseCount: number;
   initialSeconds: number;
   deliveryBonusSeconds: number;
+  villainRoster: VillainRoster;
+  /** Total non-boss ground villains (Grinches + Scrooges + Cookie Monsters). */
   grinchCount: number;
   grinchSpeed: number;
   grinchFireInterval: number;
@@ -44,6 +52,7 @@ export const LEVELS: LevelConfig[] = [
     houseCount: 10,
     initialSeconds: 80,
     deliveryBonusSeconds: 4,
+    villainRoster: { grinch: 2, scrooge: 0, cookie: 0 },
     grinchCount: 2,
     grinchSpeed: 9.8,
     grinchFireInterval: 3.1,
@@ -77,7 +86,8 @@ export const LEVELS: LevelConfig[] = [
     houseCount: 12,
     initialSeconds: 85,
     deliveryBonusSeconds: 4,
-    grinchCount: 3,
+    villainRoster: { grinch: 3, scrooge: 1, cookie: 0 },
+    grinchCount: 4,
     grinchSpeed: 12.6,
     grinchFireInterval: 2.55,
     grinchShotSpeed: 28,
@@ -93,7 +103,7 @@ export const LEVELS: LevelConfig[] = [
     skyColor: '#041f24',
     fogColor: '#082c34',
     groundColor: '#c9e8f6',
-    roadColor: '#2c4b5c',
+    roadColor: '#38bdf8',
     ambientColor: '#5eead4',
     moonColor: '#dcfce7',
     moonGlowColor: '#67e8f9',
@@ -108,11 +118,12 @@ export const LEVELS: LevelConfig[] = [
     descKey: 'level3Desc',
     badge: 'L3',
     houseCount: 14,
-    initialSeconds: 90,
+    initialSeconds: 95,
     deliveryBonusSeconds: 4,
-    grinchCount: 4,
+    villainRoster: { grinch: 4, scrooge: 1, cookie: 1 },
+    grinchCount: 6,
     grinchSpeed: 14.8,
-    grinchFireInterval: 2.1,
+    grinchFireInterval: 2.15,
     grinchShotSpeed: 31,
     grinchDodgeChance: 0.55,
     birdSpeedMult: 1.32,
@@ -126,7 +137,7 @@ export const LEVELS: LevelConfig[] = [
     skyColor: '#1b092c',
     fogColor: '#2a1042',
     groundColor: '#f5dff5',
-    roadColor: '#6b2d5c',
+    roadColor: '#9d174d',
     ambientColor: '#f0abfc',
     moonColor: '#ffe4f2',
     moonGlowColor: '#f472b6',
@@ -140,26 +151,27 @@ export const LEVELS: LevelConfig[] = [
     nameKey: 'level4Name',
     descKey: 'level4Desc',
     badge: 'BOSS',
-    houseCount: 6,
-    initialSeconds: 115,
+    houseCount: 8,
+    initialSeconds: 120,
     deliveryBonusSeconds: 5,
-    grinchCount: 2,
-    grinchSpeed: 15.2,
-    grinchFireInterval: 2.35,
-    grinchShotSpeed: 32,
-    grinchDodgeChance: 0.65,
-    birdSpeedMult: 1.35,
-    birdSpawnMult: 0.72,
-    maxBirdsBonus: 4,
+    villainRoster: { grinch: 5, scrooge: 2, cookie: 1 },
+    grinchCount: 8,
+    grinchSpeed: 15.8,
+    grinchFireInterval: 2.0,
+    grinchShotSpeed: 33,
+    grinchDodgeChance: 0.68,
+    birdSpeedMult: 1.38,
+    birdSpawnMult: 0.7,
+    maxBirdsBonus: 5,
     isBossLevel: true,
-    bossHp: 12,
-    bossSpeed: 16.5,
-    bossFireInterval: 2.1,
-    clearCoinBonus: 260,
+    bossHp: 14,
+    bossSpeed: 17.0,
+    bossFireInterval: 2.0,
+    clearCoinBonus: 280,
     skyColor: '#190810',
     fogColor: '#2b0d17',
-    groundColor: '#cbd5e1',
-    roadColor: '#3a222c',
+    groundColor: '#94a3b8',
+    roadColor: '#3f222c',
     ambientColor: '#fca5a5',
     moonColor: '#fde68a',
     moonGlowColor: '#f97316',

@@ -292,17 +292,68 @@ function House({ h }: { h: HouseTarget }) {
         </group>
       )}
 
-      {/* Snow-covered pitched roof */}
+      {/* Distinct Roof Architecture per Level Theme */}
       <group position={[0, h.wallHeight + 0.2, 0]}>
-        <mesh position={[0, h.roofHeight / 2, 0]} rotation={[0, Math.PI / 4, 0]} castShadow receiveShadow>
-          <coneGeometry args={[Math.max(roofW, roofD) * 0.72, h.roofHeight, 4]} />
-          <meshStandardMaterial color="#f7fbff" roughness={0.88} />
-        </mesh>
-        {/* Colored roof trim skirt */}
-        <mesh position={[0, 0.12, 0]}>
-          <boxGeometry args={[roofW, 0.26, roofD]} />
-          <meshStandardMaterial color={h.roofAccent} roughness={0.75} />
-        </mesh>
+        {h.roofShape === 'fortress' ? (
+          /* Mount Crumpit Fortress Battlement Watchtower Roof */
+          <>
+            <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
+              <boxGeometry args={[roofW, 0.55, roofD]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.8} />
+            </mesh>
+            {[
+              [-1, -1],
+              [1, -1],
+              [-1, 1],
+              [1, 1],
+            ].map(([sx, sz], bi) => (
+              <mesh key={bi} position={[sx * (roofW * 0.42), 1.0, sz * (roofD * 0.42)]} castShadow>
+                <boxGeometry args={[1.4, 1.4, 1.4]} />
+                <meshStandardMaterial color={h.roofAccent} roughness={0.65} />
+              </mesh>
+            ))}
+          </>
+        ) : h.roofShape === 'dome' ? (
+          /* Peppermint Citadel Frosted Candy Cupcake Dome Roof */
+          <>
+            <mesh position={[0, 0.2, 0]} scale={[1, 0.85, 1]} castShadow receiveShadow>
+              <sphereGeometry args={[Math.max(roofW, roofD) * 0.52, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+              <meshStandardMaterial color={h.roofAccent} roughness={0.45} />
+            </mesh>
+            <mesh position={[0, h.roofHeight * 0.92, 0]}>
+              <sphereGeometry args={[0.75, 10, 10]} />
+              <meshStandardMaterial color="#ffffff" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.14, 0]}>
+              <cylinderGeometry args={[roofW * 0.56, roofW * 0.58, 0.34, 16]} />
+              <meshStandardMaterial color="#fff1f2" roughness={0.5} />
+            </mesh>
+          </>
+        ) : h.roofShape === 'steep' ? (
+          /* Alpine Gorge Steep Snow-Laden A-Frame Chalet Roof */
+          <>
+            <mesh position={[0, h.roofHeight * 0.52, 0]} rotation={[0, Math.PI / 4, 0]} castShadow receiveShadow>
+              <coneGeometry args={[Math.max(roofW, roofD) * 0.68, h.roofHeight * 1.15, 4]} />
+              <meshStandardMaterial color="#e0f2fe" roughness={0.82} />
+            </mesh>
+            <mesh position={[0, 0.14, 0]}>
+              <boxGeometry args={[roofW * 1.05, 0.3, roofD * 1.05]} />
+              <meshStandardMaterial color={h.roofAccent} roughness={0.65} />
+            </mesh>
+          </>
+        ) : (
+          /* Classic Cozy Pitched Snow Roof */
+          <>
+            <mesh position={[0, h.roofHeight / 2, 0]} rotation={[0, Math.PI / 4, 0]} castShadow receiveShadow>
+              <coneGeometry args={[Math.max(roofW, roofD) * 0.72, h.roofHeight, 4]} />
+              <meshStandardMaterial color="#f7fbff" roughness={0.88} />
+            </mesh>
+            <mesh position={[0, 0.12, 0]}>
+              <boxGeometry args={[roofW, 0.26, roofD]} />
+              <meshStandardMaterial color={h.roofAccent} roughness={0.75} />
+            </mesh>
+          </>
+        )}
       </group>
 
       {/* Chimney & Animated Smoke */}
@@ -505,7 +556,7 @@ function HeroVillageGlbProps() {
   );
 }
 
-// ---- Grand Town Square / Level Centerpiece ----
+// ---- Grand Town Square & Distinct Level Map Geography ----
 function TownSquare({ level }: { level: LevelConfig }) {
   const starRef = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
@@ -514,76 +565,180 @@ function TownSquare({ level }: { level: LevelConfig }) {
 
   return (
     <group>
-      {/* Cross Streets */}
-      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[10, 196]} />
-        <meshStandardMaterial color={level.roadColor} roughness={0.92} />
-      </mesh>
-      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[196, 10]} />
-        <meshStandardMaterial color={level.roadColor} roughness={0.92} />
-      </mesh>
-      {/* Central Plaza */}
-      <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[14.5, 32]} />
-        <meshStandardMaterial color={level.roadColor} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[14.1, 14.9, 32]} />
-        <meshStandardMaterial color={level.accentColor} emissive={level.accentColor} emissiveIntensity={0.4} roughness={0.6} />
-      </mesh>
-
-      {level.theme === 'boss' ? (
-        /* Mount Crumpit Boss Volcanic Crag Spire */
-        <group position={[0, 0, 0]}>
-          <mesh position={[0, 6.5, 0]} castShadow>
-            <coneGeometry args={[9.2, 13, 7]} />
-            <meshStandardMaterial color="#1e1b26" roughness={0.85} flatShading />
+      {level.theme === 'alpine' ? (
+        /* LEVEL 2 MAP: Frozen Ice River Gorge + Wooden Bridges + Perimeter Mountain Peaks */
+        <>
+          <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[18, 220]} />
+            <meshStandardMaterial color="#0ea5e9" emissive="#0369a1" emissiveIntensity={0.45} roughness={0.18} metalness={0.35} />
           </mesh>
-          <mesh ref={starRef} position={[0, 14.2, 0]}>
-            <octahedronGeometry args={[1.6, 0]} />
-            <meshStandardMaterial color="#a3e635" emissive="#84cc16" emissiveIntensity={2.2} />
+          {[-42, 42].map((bz, idx) => (
+            <group key={idx} position={[0, 0.25, bz]}>
+              <mesh receiveShadow castShadow>
+                <boxGeometry args={[24, 0.5, 9]} />
+                <meshStandardMaterial color="#78350f" roughness={0.85} />
+              </mesh>
+              <mesh position={[0, 0.35, -4.2]}>
+                <boxGeometry args={[24, 0.6, 0.5]} />
+                <meshStandardMaterial color="#92400e" roughness={0.8} />
+              </mesh>
+              <mesh position={[0, 0.35, 4.2]}>
+                <boxGeometry args={[24, 0.6, 0.5]} />
+                <meshStandardMaterial color="#92400e" roughness={0.8} />
+              </mesh>
+            </group>
+          ))}
+          {Array.from({ length: 8 }).map((_, mi) => {
+            const a = (mi / 8) * Math.PI * 2 + 0.2;
+            const mx = Math.cos(a) * 118;
+            const mz = Math.sin(a) * 118;
+            return (
+              <group key={mi} position={[mx, 0, mz]}>
+                <mesh position={[0, 14, 0]}>
+                  <coneGeometry args={[22, 28, 6]} />
+                  <meshStandardMaterial color="#1e3a5f" roughness={0.9} flatShading />
+                </mesh>
+                <mesh position={[0, 22, 0]}>
+                  <coneGeometry args={[9.5, 12, 6]} />
+                  <meshStandardMaterial color="#f0f9ff" roughness={0.85} />
+                </mesh>
+              </group>
+            );
+          })}
+          {/* Center Glacial Obelisk */}
+          <group position={[0, 0, 0]}>
+            <mesh position={[0, 5.8, 0]} castShadow>
+              <coneGeometry args={[3.8, 11.8, 6]} />
+              <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.75} roughness={0.2} metalness={0.3} />
+            </mesh>
+            <mesh ref={starRef} position={[0, 12.8, 0]}>
+              <octahedronGeometry args={[1.2, 0]} />
+              <meshStandardMaterial color="#bae6fd" emissive="#38bdf8" emissiveIntensity={2.4} />
+            </mesh>
+            <pointLight position={[0, 11, 0]} color="#67e8f9" intensity={22} distance={34} />
+          </group>
+        </>
+      ) : level.theme === 'candy' ? (
+        /* LEVEL 3 MAP: Concentric Peppermint Ring Boulevards & Giant Lollipop Columns */
+        <>
+          {[30, 62].map((rad, ri) => (
+            <mesh key={ri} position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <ringGeometry args={[rad - 4.5, rad + 4.5, 48]} />
+              <meshStandardMaterial color={ri === 0 ? '#be185d' : '#db2777'} roughness={0.75} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <circleGeometry args={[16, 36]} />
+            <meshStandardMaterial color="#fbcfe8" roughness={0.65} />
           </mesh>
-          <pointLight position={[0, 12, 0]} color="#ef4444" intensity={24} distance={36} />
-        </group>
-      ) : level.theme === 'alpine' ? (
-        /* Glowing Glacial Crystal Obelisk */
-        <group position={[0, 0, 0]}>
-          <mesh position={[0, 5.8, 0]} castShadow>
-            <coneGeometry args={[3.4, 11.6, 6]} />
-            <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.7} roughness={0.2} metalness={0.3} />
+          {Array.from({ length: 6 }).map((_, ci) => {
+            const a = (ci / 6) * Math.PI * 2;
+            return (
+              <group key={ci} position={[Math.cos(a) * 19, 0, Math.sin(a) * 19]}>
+                <mesh position={[0, 3.5, 0]} castShadow>
+                  <cylinderGeometry args={[0.45, 0.45, 7, 10]} />
+                  <meshStandardMaterial color="#ffffff" roughness={0.4} />
+                </mesh>
+                <mesh position={[0, 7.6, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[2.1, 2.1, 0.65, 16]} />
+                  <meshStandardMaterial color={ci % 2 === 0 ? '#f43f5e' : '#38bdf8'} emissive={ci % 2 === 0 ? '#e11d48' : '#0284c7'} emissiveIntensity={0.45} />
+                </mesh>
+              </group>
+            );
+          })}
+          {/* Candy Plaza Pink Star Tree */}
+          <group position={[0, 0, 0]}>
+            <mesh position={[0, 4.4, 0]} castShadow>
+              <coneGeometry args={[4.4, 7.2, 10]} />
+              <meshStandardMaterial color="#ec4899" roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 8.2, 0]} castShadow>
+              <coneGeometry args={[2.8, 5.2, 10]} />
+              <meshStandardMaterial color="#f472b6" roughness={0.6} />
+            </mesh>
+            <mesh ref={starRef} position={[0, 11.8, 0]}>
+              <octahedronGeometry args={[1.15, 0]} />
+              <meshStandardMaterial color="#fde047" emissive="#facc15" emissiveIntensity={2.3} />
+            </mesh>
+            <pointLight position={[0, 11, 0]} color="#f472b6" intensity={22} distance={34} />
+          </group>
+        </>
+      ) : level.theme === 'boss' ? (
+        /* LEVEL 4 BOSS MAP: Volcanic Obsidian Caldera, Glowing Magma Moat Ring & Crumpit Spire */
+        <>
+          <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[24, 30, 48]} />
+            <meshBasicMaterial color="#f97316" />
           </mesh>
-          <mesh ref={starRef} position={[0, 12.6, 0]}>
-            <octahedronGeometry args={[1.1, 0]} />
-            <meshStandardMaterial color="#bae6fd" emissive="#38bdf8" emissiveIntensity={2.4} />
+          <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[54, 62, 48]} />
+            <meshStandardMaterial color="#3f222c" roughness={0.9} />
           </mesh>
-          <pointLight position={[0, 11, 0]} color="#67e8f9" intensity={20} distance={32} />
-        </group>
+          {Array.from({ length: 10 }).map((_, si) => {
+            const a = (si / 10) * Math.PI * 2;
+            return (
+              <mesh key={si} position={[Math.cos(a) * 86, 8, Math.sin(a) * 86]} rotation={[0, -a, 0]} castShadow>
+                <coneGeometry args={[6.5, 18, 5]} />
+                <meshStandardMaterial color="#18181b" roughness={0.85} flatShading />
+              </mesh>
+            );
+          })}
+          {/* Mount Crumpit Boss Spire */}
+          <group position={[0, 0, 0]}>
+            <mesh position={[0, 7.2, 0]} castShadow>
+              <coneGeometry args={[10, 14.5, 7]} />
+              <meshStandardMaterial color="#1e1b26" roughness={0.85} flatShading />
+            </mesh>
+            <mesh ref={starRef} position={[0, 15.6, 0]}>
+              <octahedronGeometry args={[1.8, 0]} />
+              <meshStandardMaterial color="#a3e635" emissive="#84cc16" emissiveIntensity={2.3} />
+            </mesh>
+            <pointLight position={[0, 13, 0]} color="#ef4444" intensity={26} distance={42} />
+          </group>
+        </>
       ) : (
-        /* Grand Town Square Christmas Tree (Village & Candy Citadel) */
-        <group position={[0, 0, 0]}>
-          <mesh position={[0, 1.3, 0]} castShadow>
-            <cylinderGeometry args={[0.75, 1.0, 2.6, 10]} />
-            <meshStandardMaterial color="#5c3a21" roughness={0.9} />
+        /* LEVEL 1 MAP: Classic Cross Streets, Circular Plaza & Grand Christmas Tree */
+        <>
+          <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[10, 196]} />
+            <meshStandardMaterial color={level.roadColor} roughness={0.92} />
           </mesh>
-          <mesh position={[0, 4.2, 0]} castShadow>
-            <coneGeometry args={[4.4, 5.2, 10]} />
-            <meshStandardMaterial color={level.treeColor1} roughness={0.8} />
+          <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[196, 10]} />
+            <meshStandardMaterial color={level.roadColor} roughness={0.92} />
           </mesh>
-          <mesh position={[0, 7.2, 0]} castShadow>
-            <coneGeometry args={[3.3, 4.4, 10]} />
-            <meshStandardMaterial color={level.treeColor2} roughness={0.8} />
+          <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <circleGeometry args={[14.5, 32]} />
+            <meshStandardMaterial color={level.roadColor} roughness={0.9} />
           </mesh>
-          <mesh position={[0, 9.8, 0]} castShadow>
-            <coneGeometry args={[2.1, 3.6, 10]} />
-            <meshStandardMaterial color={level.theme === 'candy' ? '#f472b6' : '#258a54'} roughness={0.8} />
+          <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[14.1, 14.9, 32]} />
+            <meshStandardMaterial color={level.accentColor} emissive={level.accentColor} emissiveIntensity={0.4} roughness={0.6} />
           </mesh>
-          <mesh ref={starRef} position={[0, 12.1, 0]}>
-            <octahedronGeometry args={[0.95, 0]} />
-            <meshStandardMaterial color="#fde047" emissive="#facc15" emissiveIntensity={2.2} />
-          </mesh>
-          <pointLight position={[0, 11.5, 0]} color={level.accentColor} intensity={18} distance={28} />
-        </group>
+          <group position={[0, 0, 0]}>
+            <mesh position={[0, 1.3, 0]} castShadow>
+              <cylinderGeometry args={[0.75, 1.0, 2.6, 10]} />
+              <meshStandardMaterial color="#5c3a21" roughness={0.9} />
+            </mesh>
+            <mesh position={[0, 4.2, 0]} castShadow>
+              <coneGeometry args={[4.4, 5.2, 10]} />
+              <meshStandardMaterial color={level.treeColor1} roughness={0.8} />
+            </mesh>
+            <mesh position={[0, 7.2, 0]} castShadow>
+              <coneGeometry args={[3.3, 4.4, 10]} />
+              <meshStandardMaterial color={level.treeColor2} roughness={0.8} />
+            </mesh>
+            <mesh position={[0, 9.8, 0]} castShadow>
+              <coneGeometry args={[2.1, 3.6, 10]} />
+              <meshStandardMaterial color="#258a54" roughness={0.8} />
+            </mesh>
+            <mesh ref={starRef} position={[0, 12.1, 0]}>
+              <octahedronGeometry args={[0.95, 0]} />
+              <meshStandardMaterial color="#fde047" emissive="#facc15" emissiveIntensity={2.2} />
+            </mesh>
+            <pointLight position={[0, 11.5, 0]} color={level.accentColor} intensity={18} distance={28} />
+          </group>
+        </>
       )}
     </group>
   );

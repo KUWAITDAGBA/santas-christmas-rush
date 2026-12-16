@@ -207,6 +207,7 @@ describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
       sleigh.invulnTimer = 0;
       grinch.shots.push({
         id: 500 + i,
+        shotKind: 'grinch',
         isBossShot: false,
         x: sleigh.pos.x,
         y: sleigh.pos.y,
@@ -281,6 +282,23 @@ describe('movable Grinches, levels, boss fight, and upgrades', () => {
       stepGrinch(grinch, { x: 90, y: 14, z: 90 }, 1, 0.05, houses, LEVELS[0], () => 0.99);
     }
     assert.ok(Math.hypot(unit.x - startX, unit.z - startZ) > 3);
+  });
+
+  it('strictly increases Grinch count, adds Scrooge and Cookie Monster, and varies house settings per level', () => {
+    for (let i = 1; i < LEVELS.length; i++) {
+      assert.ok(LEVELS[i].villainRoster.grinch > LEVELS[i - 1].villainRoster.grinch);
+      assert.ok(LEVELS[i].grinchCount > LEVELS[i - 1].grinchCount);
+    }
+    const l2Units = createGrinch(getLevelConfig(2)).units;
+    assert.ok(l2Units.some((u) => u.kind === 'scrooge'));
+    const l3Units = createGrinch(getLevelConfig(3)).units;
+    assert.ok(l3Units.some((u) => u.kind === 'scrooge'));
+    assert.ok(l3Units.some((u) => u.kind === 'cookie'));
+
+    const shapes = new Set(
+      LEVELS.map((l) => createHouses(l.houseCount, l.theme)[0].roofShape),
+    );
+    assert.equal(shapes.size, 4);
   });
 
   it('requires defeating Mega-Grinch Boss in addition to delivering beacons on Boss Level 4', () => {
