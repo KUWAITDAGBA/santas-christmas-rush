@@ -372,7 +372,7 @@ export function Grinch() {
       beam.visible = Boolean(target);
       if (target) {
         tmp.from.set(sleigh.pos.x, sleigh.pos.y - 0.5, sleigh.pos.z);
-        tmp.to.set(target.x, target.y + (target.isBoss ? 3.5 : 2.0), target.z);
+        tmp.to.set(target.x, target.y + (target.isBoss ? 3.5 : 1.8), target.z);
         const dist = tmp.from.distanceTo(tmp.to);
         beam.position.copy(tmp.from).lerp(tmp.to, 0.5);
         beam.scale.set(1, dist, 1);
@@ -428,17 +428,17 @@ export function Grinch() {
         <GrinchModel key={`${game.levelId}-${u.id}`} unit={u} />
       ))}
 
-      <mesh ref={aimRingRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <ringGeometry args={[3.1, 3.7, 4]} />
-        <meshBasicMaterial color="#facc15" transparent opacity={0.85} side={THREE.DoubleSide} />
+      <mesh ref={aimRingRef} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={20}>
+        <ringGeometry args={[2.8, 3.6, 4]} />
+        <meshBasicMaterial color="#facc15" transparent opacity={0.92} depthTest={false} side={THREE.DoubleSide} />
       </mesh>
-      <mesh ref={aimBeaconRef} visible={false}>
-        <octahedronGeometry args={[0.72, 0]} />
-        <meshBasicMaterial color="#facc15" />
+      <mesh ref={aimBeaconRef} visible={false} renderOrder={20}>
+        <octahedronGeometry args={[1.0, 0]} />
+        <meshBasicMaterial color="#facc15" depthTest={false} />
       </mesh>
-      <mesh ref={aimBeamRef} visible={false}>
-        <cylinderGeometry args={[0.08, 0.08, 1, 6]} />
-        <meshBasicMaterial color="#facc15" transparent opacity={0.28} depthWrite={false} />
+      <mesh ref={aimBeamRef} visible={false} renderOrder={15}>
+        <cylinderGeometry args={[0.11, 0.11, 1, 6]} />
+        <meshBasicMaterial color="#facc15" transparent opacity={0.38} depthWrite={false} />
       </mesh>
 
       <instancedMesh ref={shotsRef} args={[undefined, undefined, MAX_SHOTS]} frustumCulled={false} castShadow>

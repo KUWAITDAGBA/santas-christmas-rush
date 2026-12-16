@@ -273,12 +273,12 @@ export function throwPlayerRock(
 
   if (targetUnit) {
     const dx = targetUnit.x - sleighPos.x;
-    const dy = 1.6 + targetUnit.y - startY;
+    const dy = 1.8 + targetUnit.y - startY;
     const dz = targetUnit.z - sleighPos.z;
     const d3 = Math.hypot(dx, dy, dz) || 1;
-    const launchSpd = Math.max(38, Math.min(82, d3 * 1.45));
+    const launchSpd = 62;
     vx = (dx / d3) * launchSpd;
-    vy = (dy / d3) * launchSpd + 4;
+    vy = (dy / d3) * launchSpd;
     vz = (dz / d3) * launchSpd;
   }
 
@@ -567,36 +567,46 @@ export function stepGrinch(
     const r = g.rocks[i];
     r.life -= clampedDt;
 
-    // Active lock-on guidance toward the targeted villain!
+    // Direct guided lock-on flight straight into the targeted villain's center
     const locked = r.targetId !== null ? g.units.find((u) => u.id === r.targetId && u.status === 'active') : null;
     if (locked) {
+      const targetY = locked.y + (locked.isBoss ? 3.5 : 1.8);
       const tdx = locked.x - r.x;
-      const tdy = 1.6 + locked.y - r.y;
+      const tdy = targetY - r.y;
       const tdz = locked.z - r.z;
       const tDist = Math.hypot(tdx, tdy, tdz) || 1;
-      const desiredSpd = Math.max(46, Math.hypot(r.vx, r.vy, r.vz));
-      const desVx = (tdx / tDist) * desiredSpd;
-      const desVy = (tdy / tDist) * desiredSpd;
-      const desVz = (tdz / tDist) * desiredSpd;
-      const steer = 1 - Math.exp(-12 * clampedDt);
-      r.vx += (desVx - r.vx) * steer;
-      r.vy += (desVy - r.vy) * steer;
-      r.vz += (desVz - r.vz) * steer;
+      const spd = 64;
+      const hitThreshold = (locked.isBoss ? 5.2 : 3.4) * r.hitRadiusMult;
+      const stepDist = spd * clampedDt;
+
+      if (tDist <= stepDist + hitThreshold) {
+        r.x = locked.x;
+        r.y = targetY;
+        r.z = locked.z;
+      } else {
+        r.vx = (tdx / tDist) * spd;
+        r.vy = (tdy / tDist) * spd;
+        r.vz = (tdz / tDist) * spd;
+        r.x += r.vx * clampedDt;
+        r.y = Math.max(1.2, r.y + r.vy * clampedDt);
+        r.z += r.vz * clampedDt;
+      }
     } else {
       r.vy -= GRINCH.rockGravity * clampedDt;
+      r.x += r.vx * clampedDt;
+      r.y += r.vy * clampedDt;
+      r.z += r.vz * clampedDt;
     }
 
-    r.x += r.vx * clampedDt;
-    r.y += r.vy * clampedDt;
-    r.z += r.vz * clampedDt;
     r.rotX += clampedDt * 9;
     r.rotY += clampedDt * 6;
 
     let struck: GrinchUnit | null = null;
     for (const u of g.units) {
       if (u.status !== 'active') continue;
-      const unitRad = (u.isBoss ? GRINCH.rockHitRadius * 1.45 : GRINCH.rockHitRadius) * r.hitRadiusMult;
-      if (Math.hypot(r.x - u.x, r.z - u.z) <= unitRad && r.y <= (u.isBoss ? 6.5 : 4.8)) {
+      const centerY = u.y + (u.isBoss ? 3.5 : 1.8);
+      const hitDist3D = (u.isBoss ? 5.4 : 3.6) * r.hitRadiusMult;
+      if (Math.hypot(r.x - u.x, r.y - centerY, r.z - u.z) <= hitDist3D) {
         struck = u;
         break;
       }
