@@ -25,7 +25,7 @@ function GrinchModel({ unit }: { unit: GrinchUnit }) {
   const dizzyStarsRef = useRef<THREE.Group>(null);
   const beaconRingRef = useRef<THREE.Mesh>(null);
 
-  const unitScale = unit.isBoss ? 2.35 : unit.kind === 'cookie' ? 1.12 : 1;
+  const unitScale = unit.isBoss ? 2.4 : unit.kind === 'cookie' ? 1.24 : 1.15;
   const isScrooge = unit.kind === 'scrooge';
   const isCookie = unit.kind === 'cookie';
 
@@ -289,6 +289,8 @@ export function Grinch() {
   const shotsRef = useRef<THREE.InstancedMesh>(null);
   const rocksRef = useRef<THREE.InstancedMesh>(null);
   const aimRingRef = useRef<THREE.Mesh>(null);
+  const aimBeaconRef = useRef<THREE.Mesh>(null);
+  const aimBeamRef = useRef<THREE.Mesh>(null);
 
   const tmp = useMemo(
     () => ({
@@ -298,21 +300,54 @@ export function Grinch() {
       p: new THREE.Vector3(),
       s: new THREE.Vector3(1, 1, 1),
       col: new THREE.Color(),
+      from: new THREE.Vector3(),
+      to: new THREE.Vector3(),
+      up: new THREE.Vector3(0, 1, 0),
     }),
     [],
   );
 
   useFrame(({ clock }) => {
+    const target = game.phase === 'playing' ? getAimTarget(grinch, sleigh.pos) : null;
+    const isManual = grinch.lockedTargetId !== null;
+    const lockColor = isManual ? '#38bdf8' : '#fde047';
+
     const aim = aimRingRef.current;
     if (aim) {
-      const target = game.phase === 'playing' ? getAimTarget(grinch, sleigh.pos) : null;
       aim.visible = Boolean(target);
       if (target) {
-        aim.position.set(target.x, 0.22, target.z);
+        aim.position.set(target.x, 0.25, target.z);
         aim.rotation.z = clock.elapsedTime * 2.5;
-        const rad = target.isBoss ? 1.9 : 1;
-        const pulse = (1 + Math.sin(clock.elapsedTime * 8) * 0.12) * rad;
+        const rad = target.isBoss ? 1.9 : 1.15;
+        const pulse = (1 + Math.sin(clock.elapsedTime * 8) * 0.14) * rad;
         aim.scale.setScalar(pulse);
+        (aim.material as THREE.MeshBasicMaterial).color.set(lockColor);
+      }
+    }
+
+    const beacon = aimBeaconRef.current;
+    if (beacon) {
+      beacon.visible = Boolean(target);
+      if (target) {
+        const hover = (target.isBoss ? 8.8 : 5.4) + Math.sin(clock.elapsedTime * 6) * 0.45;
+        beacon.position.set(target.x, hover + target.y, target.z);
+        beacon.rotation.y = clock.elapsedTime * 3.5;
+        (beacon.material as THREE.MeshBasicMaterial).color.set(lockColor);
+      }
+    }
+
+    const beam = aimBeamRef.current;
+    if (beam) {
+      beam.visible = Boolean(target);
+      if (target) {
+        tmp.from.set(sleigh.pos.x, sleigh.pos.y - 0.5, sleigh.pos.z);
+        tmp.to.set(target.x, target.y + 2.0, target.z);
+        const dist = tmp.from.distanceTo(tmp.to);
+        beam.position.copy(tmp.from).lerp(tmp.to, 0.5);
+        beam.scale.set(1, dist, 1);
+        tmp.p.copy(tmp.to).sub(tmp.from).normalize();
+        beam.quaternion.setFromUnitVectors(tmp.up, tmp.p);
+        (beam.material as THREE.MeshBasicMaterial).color.set(lockColor);
       }
     }
 
@@ -362,8 +397,16 @@ export function Grinch() {
       ))}
 
       <mesh ref={aimRingRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <ringGeometry args={[3.1, 3.6, 4]} />
-        <meshBasicMaterial color="#fde047" transparent opacity={0.9} side={THREE.DoubleSide} />
+        <ringGeometry args={[3.1, 3.7, 4]} />
+        <meshBasicMaterial color="#fde047" transparent opacity={0.92} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh ref={aimBeaconRef} visible={false}>
+        <octahedronGeometry args={[0.72, 0]} />
+        <meshBasicMaterial color="#fde047" />
+      </mesh>
+      <mesh ref={aimBeamRef} visible={false}>
+        <cylinderGeometry args={[0.09, 0.09, 1, 6]} />
+        <meshBasicMaterial color="#fde047" transparent opacity={0.32} depthWrite={false} />
       </mesh>
 
       <instancedMesh ref={shotsRef} args={[undefined, undefined, MAX_SHOTS]} frustumCulled={false}>

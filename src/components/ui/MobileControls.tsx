@@ -123,6 +123,9 @@ const boostHold = (down: boolean) => (input.touchBoost = down);
 const throwRockTap = (down: boolean) => {
   if (down) input.rockRequested = true;
 };
+const toggleAimTap = (down: boolean) => {
+  if (down) input.toggleTargetRequested = true;
+};
 
 export function MobileControls({ touch }: { touch: boolean }) {
   const [, setTick] = useState(0);
@@ -143,12 +146,20 @@ export function MobileControls({ touch }: { touch: boolean }) {
           <HoldButton label="▲" className="rounded-t-2xl bg-sky-600/80 text-sm" style={rocker} onChange={climbUp} />
           <HoldButton label="▼" className="rounded-b-2xl bg-slate-700/80 text-sm" style={rocker} onChange={climbDown} />
         </div>
-        <HoldButton
-          label={Text.hud.rockReady}
-          className="rounded-full bg-gradient-to-b from-slate-500 to-slate-800 text-[11px] tracking-wider"
-          style={{ width: 'clamp(64px, 17vmin, 82px)', height: 'clamp(64px, 17vmin, 82px)' }}
-          onChange={throwRockTap}
-        />
+        <div className="flex flex-col items-center gap-1.5">
+          <HoldButton
+            label={Text.hud.aimReady}
+            className="rounded-full bg-gradient-to-b from-amber-500 to-amber-700 text-[10px] tracking-wider"
+            style={{ width: 'clamp(44px, 11vmin, 54px)', height: 'clamp(34px, 8.5vmin, 42px)' }}
+            onChange={toggleAimTap}
+          />
+          <HoldButton
+            label={Text.hud.rockReady}
+            className="rounded-full bg-gradient-to-b from-slate-500 to-slate-800 text-[11px] tracking-wider"
+            style={{ width: 'clamp(64px, 17vmin, 82px)', height: 'clamp(64px, 17vmin, 82px)' }}
+            onChange={throwRockTap}
+          />
+        </div>
         <HoldButton
           label={Text.hud.boostReady}
           className="rounded-full bg-gradient-to-b from-amber-400 to-red-600 text-[11px] tracking-wider"

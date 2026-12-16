@@ -1,15 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { SLEIGH, TIMER } from '../../config';
 import { sound } from '../../game/audio';
+import { getAimTarget, lockClosestTarget, toggleAimTarget, type EnemyKind } from '../../game/grinch';
 import { Text, formatTimer, t } from '../../game/locale';
-import { game, getActiveLevel, grinch, houses, loadout, sleigh, subscribeUI } from '../../game/state';
+import { game, getActiveLevel, grinch, houses, loadout, notifyUI, sleigh, subscribeUI } from '../../game/state';
 import { getSleighUpgrade } from '../../game/upgrades';
+
+const VILLAIN_NAMES: Record<EnemyKind, string> = {
+  grinch: 'Grinch',
+  scrooge: 'Scrooge',
+  cookie: 'Cookie Monster',
+  boss: 'Mega-Grinch King',
+};
 
 export function Hud({ touch }: { touch: boolean }) {
   const timerEl = useRef<HTMLDivElement>(null);
   const boostBarEl = useRef<HTMLDivElement>(null);
   const replenishBarEl = useRef<HTMLDivElement>(null);
   const grinchEl = useRef<HTMLDivElement>(null);
+  const aimEl = useRef<HTMLButtonElement>(null);
   const [, setTick] = useState(0);
   const [muted, setMuted] = useState(() => sound.isMuted());
 
@@ -65,6 +74,24 @@ export function Hud({ touch }: { touch: boolean }) {
           grinchEl.current.textContent = t(Text.hud.grinchActive, { active: activeCount, total: totalCount });
           grinchEl.current.className =
             'mt-1 rounded-full border border-lime-300/50 bg-lime-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs';
+        }
+      }
+      if (aimEl.current) {
+        const target = getAimTarget(grinch, sleigh.pos);
+        if (!target) {
+          aimEl.current.style.display = 'none';
+        } else {
+          aimEl.current.style.display = 'inline-flex';
+          const dist = Math.round(Math.hypot(target.x - sleigh.pos.x, target.z - sleigh.pos.z));
+          const label = VILLAIN_NAMES[target.kind];
+          const manual = grinch.lockedTargetId !== null;
+          aimEl.current.textContent = t(manual ? Text.hud.targetManual : Text.hud.targetClosest, {
+            name: label,
+            dist,
+          });
+          aimEl.current.className = manual
+            ? 'pointer-events-auto mt-1 items-center gap-1 rounded-full border border-sky-300/70 bg-sky-900/85 px-2.5 py-0.5 font-festive text-[10px] font-bold text-sky-100 shadow transition hover:brightness-110 sm:text-xs'
+            : 'pointer-events-auto mt-1 items-center gap-1 rounded-full border border-amber-300/70 bg-amber-900/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-amber-100 shadow transition hover:brightness-110 sm:text-xs';
         }
       }
     }, 100);
@@ -175,6 +202,23 @@ export function Hud({ touch }: { touch: boolean }) {
           >
             {t(Text.hud.grinchActive, { active: activeLevel.grinchCount, total: activeLevel.grinchCount })}
           </div>
+
+          <button
+            ref={aimEl}
+            type="button"
+            onClick={() => {
+              sound.playButtonClick();
+              if (grinch.lockedTargetId !== null) {
+                lockClosestTarget(grinch, sleigh.pos);
+              } else {
+                toggleAimTarget(grinch, sleigh.pos);
+              }
+              notifyUI();
+            }}
+            className="pointer-events-auto mt-1 inline-flex items-center gap-1 rounded-full border border-amber-300/70 bg-amber-900/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-amber-100 shadow sm:text-xs"
+          >
+            🎯
+          </button>
 
           {game.targetHouseId !== null && game.phase === 'playing' && (
             <div className="mt-1.5 rounded-full border border-emerald-300/60 bg-emerald-600/85 px-2.5 py-0.5 font-festive text-[10px] font-bold tracking-wider text-white shadow-lg sm:mt-2 sm:px-3.5 sm:py-1 sm:text-xs">

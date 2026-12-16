@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BIRDS, GRINCH, SCORING, SLEIGH, TIMER, WORLD } from '../config.ts';
 import { createBirds, getDifficultyTier } from './birds.ts';
 import { createGameSession, resetSessionForPlay, stepGameplay } from './gameplay.ts';
-import { createGrinch, stepGrinch } from './grinch.ts';
+import { createGrinch, getAimTarget, lockClosestTarget, stepGrinch, throwPlayerRock, toggleAimTarget } from './grinch.ts';
 import { getLevelConfig, LEVELS } from './levels.ts';
 import { formatTimer } from './locale.ts';
 import { createSleigh, stepSleigh, type SleighInput } from './sleigh.ts';
@@ -272,16 +272,33 @@ describe('Grinch enemies, sleigh health, and two-rock knockout', () => {
 });
 
 describe('movable Grinches, levels, boss fight, and upgrades', () => {
-  it('moves patrolling Grinches dynamically across the map', () => {
+  it('moves patrolling Grinches widely across the map, aims rocks at any locked villain, and toggles to closest', () => {
     const houses = createHouses();
-    const grinch = createGrinch();
+    const grinch = createGrinch(getLevelConfig(2));
     const unit = grinch.units[0];
     const startX = unit.x;
     const startZ = unit.z;
     for (let i = 0; i < 40; i++) {
-      stepGrinch(grinch, { x: 90, y: 14, z: 90 }, 1, 0.05, houses, LEVELS[0], () => 0.99);
+      stepGrinch(grinch, { x: 90, y: 14, z: 90 }, 1, 0.05, houses, getLevelConfig(2), () => 0.99);
     }
-    assert.ok(Math.hypot(unit.x - startX, unit.z - startZ) > 3);
+    assert.ok(Math.hypot(unit.x - startX, unit.z - startZ) > 15);
+
+    // Closest target lock works across any distance and toggles cleanly
+    const farSleigh = { x: 80, y: 15, z: 80 };
+    const closest = getAimTarget(grinch, farSleigh);
+    assert.ok(closest);
+    const tog = toggleAimTarget(grinch, farSleigh);
+    assert.ok(tog.unit && tog.unit.id !== closest.id);
+    const back = lockClosestTarget(grinch, farSleigh);
+    assert.equal(back?.id, closest.id);
+
+    // Guided rock hits the targeted moving villain even from afar
+    const targetBeforeHp = closest.hp;
+    throwPlayerRock(grinch, farSleigh, 0, { x: 0, z: 0 });
+    for (let f = 0; f < 100 && grinch.rocks.length > 0; f++) {
+      stepGrinch(grinch, farSleigh, 1, 0.03, houses, getLevelConfig(2), () => 0.99);
+    }
+    assert.ok(closest.hp < targetBeforeHp);
   });
 
   it('strictly increases Grinch count, adds Scrooge and Cookie Monster, and varies house settings per level', () => {

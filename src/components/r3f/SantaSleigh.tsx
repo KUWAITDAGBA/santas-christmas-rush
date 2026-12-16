@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SLEIGH } from '../../config';
 import { sound } from '../../game/audio';
 import { stepGameplay, type AudioEvents } from '../../game/gameplay';
+import { lockClosestTarget, toggleAimTarget } from '../../game/grinch';
 import { input, readSleighInput } from '../../game/input';
 import type { SleighInput } from '../../game/sleigh';
 import { birds, game, getActiveLevel, grinch, houses, loadout, notifyUI, pickups, setPhase, sleigh, subscribeUI } from '../../game/state';
@@ -175,6 +176,23 @@ export function SantaSleigh() {
 
     const throwRock = input.rockRequested;
     input.rockRequested = false;
+
+    if (input.toggleTargetRequested) {
+      input.toggleTargetRequested = false;
+      if (game.phase === 'playing') {
+        toggleAimTarget(grinch, sleigh.pos);
+        sound.playButtonClick();
+        notifyUI();
+      }
+    }
+    if (input.closestTargetRequested) {
+      input.closestTargetRequested = false;
+      if (game.phase === 'playing') {
+        lockClosestTarget(grinch, sleigh.pos);
+        sound.playButtonClick();
+        notifyUI();
+      }
+    }
 
     const uiDirty = stepGameplay(
       game,

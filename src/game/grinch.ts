@@ -22,13 +22,14 @@ export type GrinchUnit = {
   knockoutTimer: number;
   fireTimer: number;
   walkPhase: number;
-  patrolAngle: number;
-  patrolSpeed: number;
+  roamIndex: number;
+  goalX: number;
+  goalZ: number;
+  roamTimer: number;
   strafeSign: 1 | -1;
   dodgeTimer: number;
   dodgeVx: number;
   dodgeVz: number;
-  leapPhase: number;
   hitFlashTimer: number;
   recoilTimer: number;
   stunTimer: number;
@@ -49,6 +50,7 @@ export type GrinchShot = {
 
 export type PlayerRock = {
   id: number;
+  targetId: number | null;
   x: number;
   y: number;
   z: number;
@@ -72,6 +74,8 @@ export type GrinchManagerState = {
   shots: GrinchShot[];
   rocks: PlayerRock[];
   nextId: number;
+  /** Manually pinned villain id when toggled away from closest, or null for auto-closest. */
+  lockedTargetId: number | null;
 };
 
 const SPAWN_SLOTS: Array<{ x: number; z: number; initialFire: number }> = [
@@ -85,6 +89,22 @@ const SPAWN_SLOTS: Array<{ x: number; z: number; initialFire: number }> = [
   { x: 46, z: 46, initialFire: 2.4 },
 ];
 
+/** Wide map-spanning waypoints keeping villains continuously patrolling around avenues, perimeter, and squares. */
+const ROAM_WAYPOINTS: Array<{ x: number; z: number }> = [
+  { x: 0, z: -74 },
+  { x: 52, z: -52 },
+  { x: 76, z: 0 },
+  { x: 52, z: 52 },
+  { x: 0, z: 74 },
+  { x: -52, z: 52 },
+  { x: -76, z: 0 },
+  { x: -52, z: -52 },
+  { x: -14, z: -36 },
+  { x: 36, z: -14 },
+  { x: 14, z: 36 },
+  { x: -36, z: 14 },
+];
+
 function makeUnit(
   id: number,
   kind: EnemyKind,
@@ -94,6 +114,8 @@ function makeUnit(
   maxHp: number,
 ): GrinchUnit {
   const isBoss = kind === 'boss';
+  const roamIndex = (id * 3) % ROAM_WAYPOINTS.length;
+  const wp = ROAM_WAYPOINTS[roamIndex];
   return {
     id,
     kind,
@@ -110,13 +132,14 @@ function makeUnit(
     knockoutTimer: 0,
     fireTimer: initialFire,
     walkPhase: id * 1.1,
-    patrolAngle: id * 1.37,
-    patrolSpeed: isBoss ? 0.72 : kind === 'cookie' ? 1.05 : kind === 'scrooge' ? 0.92 : 0.78 + (id % 3) * 0.12,
+    roamIndex,
+    goalX: wp.x,
+    goalZ: wp.z,
+    roamTimer: 5.5,
     strafeSign: id % 2 === 0 ? 1 : -1,
     dodgeTimer: 0,
     dodgeVx: 0,
     dodgeVz: 0,
-    leapPhase: 0,
     hitFlashTimer: 0,
     recoilTimer: 0,
     stunTimer: 0,
@@ -146,6 +169,7 @@ export function createGrinch(level?: LevelConfig): GrinchManagerState {
     shots: [],
     rocks: [],
     nextId: 100,
+    lockedTargetId: null,
   };
 }
 
@@ -155,30 +179,75 @@ export function resetGrinch(g: GrinchManagerState, level?: LevelConfig) {
   g.shots.length = 0;
   g.rocks.length = 0;
   g.nextId = 100;
+  g.lockedTargetId = null;
 }
 
 function insideHouseFootprint(x: number, z: number, houses: HouseTarget[]): boolean {
   for (const h of houses) {
-    if (Math.abs(x - h.x) < h.width * 0.7 && Math.abs(z - h.z) < h.depth * 0.7) return true;
+    if (Math.abs(x - h.x) < h.width * 0.68 && Math.abs(z - h.z) < h.depth * 0.68) return true;
   }
   return false;
 }
 
+/** Returns all active villains sorted closest-first to Santa's sleigh. */
+export function getSortedActiveTargets(
+  g: GrinchManagerState,
+  sleighPos: { x: number; y: number; z: number },
+): GrinchUnit[] {
+  return g.units
+    .filter((u) => u.status === 'active')
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x - sleighPos.x, a.z - sleighPos.z) -
+        Math.hypot(b.x - sleighPos.x, b.z - sleighPos.z),
+    );
+}
+
+/** Resolves the currently aimed villain: manual lock if active, otherwise closest villain anywhere on the map. */
 export function getAimTarget(
   g: GrinchManagerState,
   sleighPos: { x: number; y: number; z: number },
 ): GrinchUnit | null {
-  let bestDist = 54;
-  let target: GrinchUnit | null = null;
-  for (const u of g.units) {
-    if (u.status !== 'active') continue;
-    const d = Math.hypot(u.x - sleighPos.x, u.z - sleighPos.z);
-    if (d <= bestDist) {
-      bestDist = d;
-      target = u;
-    }
+  if (g.lockedTargetId !== null) {
+    const pinned = g.units.find((u) => u.id === g.lockedTargetId && u.status === 'active');
+    if (pinned) return pinned;
+    g.lockedTargetId = null;
   }
-  return target;
+  const sorted = getSortedActiveTargets(g, sleighPos);
+  return sorted[0] ?? null;
+}
+
+/** Immediately locks onto the closest active villain (clears any manual pin). */
+export function lockClosestTarget(
+  g: GrinchManagerState,
+  sleighPos: { x: number; y: number; z: number },
+): GrinchUnit | null {
+  g.lockedTargetId = null;
+  return getAimTarget(g, sleighPos);
+}
+
+/**
+ * Toggles between active villains ordered by distance to Santa:
+ * If locked on a non-closest villain, cycling past the list returns cleanly to Closest (`lockedTargetId = null`).
+ */
+export function toggleAimTarget(
+  g: GrinchManagerState,
+  sleighPos: { x: number; y: number; z: number },
+): { unit: GrinchUnit | null; isClosest: boolean } {
+  const sorted = getSortedActiveTargets(g, sleighPos);
+  if (sorted.length === 0) {
+    g.lockedTargetId = null;
+    return { unit: null, isClosest: true };
+  }
+  if (sorted.length === 1) {
+    g.lockedTargetId = null;
+    return { unit: sorted[0], isClosest: true };
+  }
+  const current = getAimTarget(g, sleighPos);
+  const idx = current ? sorted.findIndex((u) => u.id === current.id) : 0;
+  const nextIdx = (idx + 1) % sorted.length;
+  g.lockedTargetId = nextIdx === 0 ? null : sorted[nextIdx].id;
+  return { unit: sorted[nextIdx], isClosest: nextIdx === 0 };
 }
 
 export function throwPlayerRock(
@@ -193,30 +262,35 @@ export function throwPlayerRock(
   const fwdX = -Math.sin(sleighYaw);
   const fwdZ = -Math.cos(sleighYaw);
 
-  const vy0 = -8;
-  const dropH = Math.max(2, startY - 1.6);
-  const tFlight = (vy0 + Math.sqrt(vy0 * vy0 + 2 * GRINCH.rockGravity * dropH)) / GRINCH.rockGravity;
-
-  let vx = sleighVel.x * 0.55 + fwdX * 15;
-  let vz = sleighVel.z * 0.55 + fwdZ * 15;
-
   const targetUnit = getAimTarget(g, sleighPos);
+
+  let vx = sleighVel.x * 0.55 + fwdX * 22;
+  let vy = -10;
+  let vz = sleighVel.z * 0.55 + fwdZ * 22;
+
   if (targetUnit) {
-    vx = (targetUnit.x - sleighPos.x) / tFlight;
-    vz = (targetUnit.z - sleighPos.z) / tFlight;
+    const dx = targetUnit.x - sleighPos.x;
+    const dy = 1.6 + targetUnit.y - startY;
+    const dz = targetUnit.z - sleighPos.z;
+    const d3 = Math.hypot(dx, dy, dz) || 1;
+    const launchSpd = Math.max(38, Math.min(82, d3 * 1.45));
+    vx = (dx / d3) * launchSpd;
+    vy = (dy / d3) * launchSpd + 4;
+    vz = (dz / d3) * launchSpd;
   }
 
   g.rocks.push({
     id: g.nextId++,
+    targetId: targetUnit ? targetUnit.id : null,
     x: sleighPos.x,
     y: startY,
     z: sleighPos.z,
     vx,
-    vy: vy0,
+    vy,
     vz,
     rotX: 0,
     rotY: 0,
-    life: 2.5,
+    life: 3.0,
     damage: spec.damage,
     splashRadius: spec.splashRadius,
     stunExtraSeconds: spec.stunExtraSeconds,
@@ -237,22 +311,38 @@ export type GrinchStepResult = {
   revivedCount: number;
 };
 
-function moveUnitWithCollisions(u: GrinchUnit, stepX: number, stepZ: number, houses: HouseTarget[]) {
+function advanceWaypoint(u: GrinchUnit, houses: HouseTarget[]) {
+  for (let tries = 1; tries <= ROAM_WAYPOINTS.length; tries++) {
+    const idx = (u.roamIndex + (u.strafeSign > 0 ? tries : ROAM_WAYPOINTS.length - tries)) % ROAM_WAYPOINTS.length;
+    const cand = ROAM_WAYPOINTS[idx];
+    if (!insideHouseFootprint(cand.x, cand.z, houses)) {
+      u.roamIndex = idx;
+      u.goalX = cand.x;
+      u.goalZ = cand.z;
+      u.roamTimer = 6.5;
+      return;
+    }
+  }
+}
+
+function moveUnitWithCollisions(u: GrinchUnit, stepX: number, stepZ: number, houses: HouseTarget[]): boolean {
   const limit = WORLD.playHalfExtent - 8;
   const nx = u.x + stepX;
   const nz = u.z + stepZ;
   if (!insideHouseFootprint(nx, nz, houses) && Math.abs(nx) < limit && Math.abs(nz) < limit) {
     u.x = nx;
     u.z = nz;
-  } else if (!insideHouseFootprint(nx, u.z, houses) && Math.abs(nx) < limit) {
-    u.x = nx;
-    u.strafeSign = (u.strafeSign * -1) as 1 | -1;
-  } else if (!insideHouseFootprint(u.x, nz, houses) && Math.abs(nz) < limit) {
-    u.z = nz;
-    u.strafeSign = (u.strafeSign * -1) as 1 | -1;
-  } else {
-    u.strafeSign = (u.strafeSign * -1) as 1 | -1;
+    return true;
   }
+  if (!insideHouseFootprint(nx, u.z, houses) && Math.abs(nx) < limit) {
+    u.x = nx;
+    return true;
+  }
+  if (!insideHouseFootprint(u.x, nz, houses) && Math.abs(nz) < limit) {
+    u.z = nz;
+    return true;
+  }
+  return false;
 }
 
 export function stepGrinch(
@@ -265,11 +355,11 @@ export function stepGrinch(
   rand: () => number = Math.random,
 ): GrinchStepResult {
   const clampedDt = Math.min(dt, 0.08);
-  const baseSpeed = level?.grinchSpeed ?? GRINCH.moveSpeed;
+  const baseSpeed = Math.max(12.5, level?.grinchSpeed ?? GRINCH.moveSpeed + 5);
   const fireInterval = level?.grinchFireInterval ?? GRINCH.fireInterval;
   const shotSpeed = level?.grinchShotSpeed ?? GRINCH.shotSpeed;
   const dodgeChance = level?.grinchDodgeChance ?? 0.25;
-  const bossSpeed = level?.bossSpeed ?? 16;
+  const bossSpeed = Math.max(17, level?.bossSpeed ?? 17);
   const bossFireInterval = level?.bossFireInterval ?? 2.1;
 
   const res: GrinchStepResult = {
@@ -295,6 +385,7 @@ export function stepGrinch(
         u.status = 'active';
         u.hp = u.maxHp;
         u.fireTimer = 1.4;
+        advanceWaypoint(u, houses);
         res.revivedCount += 1;
       }
       continue;
@@ -302,15 +393,14 @@ export function stepGrinch(
 
     if (u.dodgeTimer <= 0 && u.stunTimer <= 0) {
       for (const r of g.rocks) {
-        if (r.y < 8 && Math.hypot(r.x - u.x, r.z - u.z) < 15) {
+        if (r.targetId !== u.id && r.y < 8 && Math.hypot(r.x - u.x, r.z - u.z) < 14) {
           if (rand() < dodgeChance) {
             const rx = u.x - r.x;
             const rz = u.z - r.z;
             const len = Math.hypot(rx, rz) || 1;
             u.dodgeVx = (-rz / len) * u.strafeSign * (u.isBoss ? 22 : u.kind === 'cookie' ? 19 : 16);
             u.dodgeVz = (rx / len) * u.strafeSign * (u.isBoss ? 22 : u.kind === 'cookie' ? 19 : 16);
-            u.dodgeTimer = 0.42;
-            u.leapPhase = Math.PI;
+            u.dodgeTimer = 0.36;
           }
           break;
         }
@@ -320,64 +410,55 @@ export function stepGrinch(
     const dx = sleighPos.x - u.x;
     const dz = sleighPos.z - u.z;
     const distToSanta = Math.hypot(dx, dz) || 1;
-    u.yaw = Math.atan2(dx, dz);
-
-    const speedMul = (u.stunTimer > 0 ? 0.38 : 1) * (u.kind === 'cookie' ? 1.2 : u.kind === 'scrooge' ? 1.1 : 1);
+    const speedMul = (u.stunTimer > 0 ? 0.42 : 1) * (u.kind === 'cookie' ? 1.24 : u.kind === 'scrooge' ? 1.12 : 1);
 
     if (u.dodgeTimer > 0) {
       u.dodgeTimer = Math.max(0, u.dodgeTimer - clampedDt);
       moveUnitWithCollisions(u, u.dodgeVx * clampedDt, u.dodgeVz * clampedDt, houses);
-      u.y = Math.sin((u.dodgeTimer / 0.42) * Math.PI) * (u.isBoss ? 2.4 : u.kind === 'cookie' ? 2.1 : 1.5);
-      u.walkPhase += clampedDt * 14;
+      u.y = Math.sin((u.dodgeTimer / 0.36) * Math.PI) * (u.isBoss ? 2.4 : u.kind === 'cookie' ? 2.1 : 1.5);
+      u.walkPhase += clampedDt * 15;
     } else {
-      // Cookie Monster bounces/hops continuously as he scurries!
-      u.y = u.kind === 'cookie' ? Math.abs(Math.sin(u.walkPhase * 0.6)) * 0.55 : 0;
-      u.patrolAngle += clampedDt * u.patrolSpeed * u.strafeSign * speedMul;
+      u.y = u.kind === 'cookie' ? Math.abs(Math.sin(u.walkPhase * 0.6)) * 0.65 : 0;
+      u.roamTimer -= clampedDt;
 
-      if (u.isBoss) {
-        const enraged = u.hp <= u.maxHp * 0.5;
-        const moveSpd = bossSpeed * (enraged ? 1.25 : 1) * (u.stunTimer > 0 ? 0.4 : 1);
-        const orbitR = distToSanta < 75 ? 26 : 36;
-        const targetX = Math.cos(u.patrolAngle) * orbitR + sleighPos.x * 0.28;
-        const targetZ = Math.sin(u.patrolAngle) * orbitR + sleighPos.z * 0.28;
-        const gx = targetX - u.x;
-        const gz = targetZ - u.z;
-        const gd = Math.hypot(gx, gz) || 1;
-        moveUnitWithCollisions(u, (gx / gd) * moveSpd * clampedDt, (gz / gd) * moveSpd * clampedDt, houses);
-        u.walkPhase += clampedDt * 10.5;
-      } else {
-        const moveSpd = baseSpeed * speedMul;
-        const orbitRadius = 16;
-        const patrolX = u.homeX + Math.cos(u.patrolAngle) * orbitRadius;
-        const patrolZ = u.homeZ + Math.sin(u.patrolAngle) * orbitRadius;
-
-        let dirX = 0;
-        let dirZ = 0;
-        if (distToSanta < 72) {
-          const nx = dx / distToSanta;
-          const nz = dz / distToSanta;
-          const perpX = -nz * u.strafeSign;
-          const perpZ = nx * u.strafeSign;
-          const chaseWeight = distToSanta > 22 ? 0.72 : -0.25;
-          dirX = nx * chaseWeight + perpX * 0.78;
-          dirZ = nz * chaseWeight + perpZ * 0.78;
-        } else {
-          dirX = patrolX - u.x;
-          dirZ = patrolZ - u.z;
-        }
-        const dl = Math.hypot(dirX, dirZ) || 1;
-        moveUnitWithCollisions(u, (dirX / dl) * moveSpd * clampedDt, (dirZ / dl) * moveSpd * clampedDt, houses);
-        u.walkPhase += clampedDt * (9.5 * speedMul);
+      // Pick next map-wide waypoint when reaching current goal or timer expires
+      const gx = u.goalX - u.x;
+      const gz = u.goalZ - u.z;
+      const goalDist = Math.hypot(gx, gz);
+      if (goalDist < 7 || u.roamTimer <= 0) {
+        advanceWaypoint(u, houses);
       }
+
+      // Combine continuous cross-map roaming with light flanking toward Santa so villains always travel boldly around the map!
+      const nx = (u.goalX - u.x) / (Math.hypot(u.goalX - u.x, u.goalZ - u.z) || 1);
+      const nz = (u.goalZ - u.z) / (Math.hypot(u.goalX - u.x, u.goalZ - u.z) || 1);
+      const sx = dx / distToSanta;
+      const sz = dz / distToSanta;
+
+      const moveSpd = (u.isBoss ? bossSpeed : baseSpeed) * speedMul;
+      const mixX = nx * 0.78 + sx * 0.22;
+      const mixZ = nz * 0.78 + sz * 0.22;
+      const mLen = Math.hypot(mixX, mixZ) || 1;
+      const stepX = (mixX / mLen) * moveSpd * clampedDt;
+      const stepZ = (mixZ / mLen) * moveSpd * clampedDt;
+
+      const moved = moveUnitWithCollisions(u, stepX, stepZ, houses);
+      if (!moved) {
+        u.strafeSign = (u.strafeSign * -1) as 1 | -1;
+        advanceWaypoint(u, houses);
+      }
+
+      u.yaw = u.recoilTimer > 0 ? Math.atan2(dx, dz) : Math.atan2(mixX, mixZ);
+      u.walkPhase += clampedDt * (11.5 * speedMul);
     }
 
-    // Shoot upward at Santa's sleigh
+    // Shoot upward at Santa's sleigh while running
     u.fireTimer -= clampedDt * (u.stunTimer > 0 ? 0.35 : 1);
     if (u.fireTimer <= 0) {
       if (u.isBoss) {
         const enraged = u.hp <= u.maxHp * 0.5;
         u.fireTimer = bossFireInterval * (enraged ? 0.72 : 1);
-        if (distToSanta < 98) {
+        if (distToSanta < 110) {
           u.recoilTimer = 0.32;
           const sy = 4.4;
           const ty = sleighPos.y - sy;
@@ -407,7 +488,7 @@ export function stepGrinch(
       } else {
         const kindInterval = u.kind === 'cookie' ? fireInterval * 0.78 : u.kind === 'scrooge' ? fireInterval * 0.85 : fireInterval;
         u.fireTimer = kindInterval;
-        if (distToSanta < 86) {
+        if (distToSanta < 96) {
           u.recoilTimer = 0.25;
           const sy = 2.4;
           const ty = sleighPos.y - sy;
@@ -454,7 +535,7 @@ export function stepGrinch(
     }
   }
 
-  // ---- Step Player Rocks ----
+  // ---- Step Guided Player Rocks ----
   const applyRockHit = (u: GrinchUnit, r: PlayerRock, direct: boolean) => {
     u.hp = Math.max(0, u.hp - (direct ? r.damage : Math.max(1, r.damage - 1)));
     u.hitFlashTimer = 0.55;
@@ -470,43 +551,62 @@ export function stepGrinch(
         u.knockoutTimer = GRINCH.knockoutSeconds + r.stunExtraSeconds;
         res.knockedOut = true;
       }
+      if (g.lockedTargetId === u.id) g.lockedTargetId = null;
     }
   };
 
   for (let i = g.rocks.length - 1; i >= 0; i--) {
     const r = g.rocks[i];
     r.life -= clampedDt;
-    r.vy -= GRINCH.rockGravity * clampedDt;
+
+    // Active lock-on guidance toward the targeted villain!
+    const locked = r.targetId !== null ? g.units.find((u) => u.id === r.targetId && u.status === 'active') : null;
+    if (locked) {
+      const tdx = locked.x - r.x;
+      const tdy = 1.6 + locked.y - r.y;
+      const tdz = locked.z - r.z;
+      const tDist = Math.hypot(tdx, tdy, tdz) || 1;
+      const desiredSpd = Math.max(46, Math.hypot(r.vx, r.vy, r.vz));
+      const desVx = (tdx / tDist) * desiredSpd;
+      const desVy = (tdy / tDist) * desiredSpd;
+      const desVz = (tdz / tDist) * desiredSpd;
+      const steer = 1 - Math.exp(-12 * clampedDt);
+      r.vx += (desVx - r.vx) * steer;
+      r.vy += (desVy - r.vy) * steer;
+      r.vz += (desVz - r.vz) * steer;
+    } else {
+      r.vy -= GRINCH.rockGravity * clampedDt;
+    }
+
     r.x += r.vx * clampedDt;
     r.y += r.vy * clampedDt;
     r.z += r.vz * clampedDt;
     r.rotX += clampedDt * 9;
     r.rotY += clampedDt * 6;
 
-    if (r.y <= 5.5) {
-      let struck: GrinchUnit | null = null;
-      for (const u of g.units) {
-        if (u.status !== 'active') continue;
-        const unitRad = (u.isBoss ? GRINCH.rockHitRadius * 1.45 : GRINCH.rockHitRadius) * r.hitRadiusMult;
-        if (Math.hypot(r.x - u.x, r.z - u.z) <= unitRad && r.y <= (u.isBoss ? 6.2 : 4.4)) {
-          struck = u;
-          break;
-        }
+    let struck: GrinchUnit | null = null;
+    for (const u of g.units) {
+      if (u.status !== 'active') continue;
+      const unitRad = (u.isBoss ? GRINCH.rockHitRadius * 1.45 : GRINCH.rockHitRadius) * r.hitRadiusMult;
+      if (Math.hypot(r.x - u.x, r.z - u.z) <= unitRad && r.y <= (u.isBoss ? 6.5 : 4.8)) {
+        struck = u;
+        break;
       }
-      if (struck) {
-        g.rocks.splice(i, 1);
-        applyRockHit(struck, r, true);
-        if (r.splashRadius > 0) {
-          for (const other of g.units) {
-            if (other.id !== struck.id && other.status === 'active') {
-              if (Math.hypot(r.x - other.x, r.z - other.z) <= r.splashRadius) {
-                applyRockHit(other, r, false);
-              }
+    }
+
+    if (struck) {
+      g.rocks.splice(i, 1);
+      applyRockHit(struck, r, true);
+      if (r.splashRadius > 0) {
+        for (const other of g.units) {
+          if (other.id !== struck.id && other.status === 'active') {
+            if (Math.hypot(r.x - other.x, r.z - other.z) <= r.splashRadius) {
+              applyRockHit(other, r, false);
             }
           }
         }
-        continue;
       }
+      continue;
     }
 
     if (r.life <= 0 || r.y <= 0.25) {

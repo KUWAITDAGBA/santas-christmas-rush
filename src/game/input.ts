@@ -11,6 +11,10 @@ export const input = {
   touchBoost: false,
   /** Queued rock throw trigger (from Space or mobile ROCK button). */
   rockRequested: false,
+  /** Queued target cycle/toggle trigger (Tab or C key or HUD/mobile button). */
+  toggleTargetRequested: false,
+  /** Snap target lock immediately back to closest active villain (F key). */
+  closestTargetRequested: false,
   /** Quick menu/reset request on R key. */
   menuRequested: false,
 };
@@ -23,6 +27,8 @@ const ROCK = ['Space'];
 const BOOST = ['ShiftLeft', 'ShiftRight'];
 const CLIMB_UP = ['KeyE'];
 const CLIMB_DOWN = ['KeyQ', 'ControlLeft', 'ControlRight'];
+const TARGET_TOGGLE = ['Tab', 'KeyC'];
+const TARGET_CLOSEST = ['KeyF'];
 const MENU_KEY = ['KeyR'];
 
 const any = (codes: string[]) => codes.some((c) => input.keys.has(c));
@@ -37,10 +43,12 @@ export function readSleighInput(out: SleighInput): SleighInput {
 }
 
 export function bindKeyboard() {
-  const preventCodes = new Set([...FORWARD, ...BACKWARD, ...LEFT, ...RIGHT, ...ROCK]);
+  const preventCodes = new Set([...FORWARD, ...BACKWARD, ...LEFT, ...RIGHT, ...ROCK, ...TARGET_TOGGLE]);
   const down = (e: KeyboardEvent) => {
     if (preventCodes.has(e.code)) e.preventDefault();
     if (ROCK.includes(e.code) && !e.repeat) input.rockRequested = true;
+    if (TARGET_TOGGLE.includes(e.code) && !e.repeat) input.toggleTargetRequested = true;
+    if (TARGET_CLOSEST.includes(e.code) && !e.repeat) input.closestTargetRequested = true;
     if (MENU_KEY.includes(e.code) && !e.repeat) input.menuRequested = true;
     input.keys.add(e.code);
   };
