@@ -246,25 +246,27 @@ export function Hud({ touch }: { touch: boolean }) {
             <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
             <span className="hidden sm:inline">{muted ? Text.hud.soundOff : Text.hud.soundOn}</span>
           </button>
-        </div>
-      </div>
 
-      {/* TOAST NOTIFICATIONS */}
-      <div className="pointer-events-none flex flex-col items-center gap-1.5">
-        {game.toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`rounded-full border px-3.5 py-1 text-center font-festive text-xs font-bold shadow-xl backdrop-blur-md sm:px-4 sm:py-1.5 sm:text-sm ${
-              toast.kind === 'success'
-                ? 'border-emerald-300/60 bg-emerald-900/80 text-emerald-100'
-                : toast.kind === 'crash'
-                  ? 'border-red-300/80 bg-red-700/90 text-white'
-                  : 'border-red-300/60 bg-red-950/85 text-red-200'
-            }`}
-          >
-            {toast.text}
-          </div>
-        ))}
+          {/* TOAST NOTIFICATIONS (top-right corner so center character stays unobstructed) */}
+          {game.toasts.length > 0 && (
+            <div className="pointer-events-none mt-1 flex max-w-[180px] flex-col items-end gap-1 sm:max-w-[265px] sm:gap-1.5">
+              {game.toasts.map((toast) => (
+                <div
+                  key={toast.id}
+                  className={`rounded-xl border px-2.5 py-1 text-right font-festive text-[10px] font-bold leading-snug shadow-xl backdrop-blur-md sm:px-3 sm:text-xs ${
+                    toast.kind === 'success'
+                      ? 'border-emerald-300/60 bg-emerald-900/85 text-emerald-100'
+                      : toast.kind === 'crash'
+                        ? 'border-red-300/80 bg-red-700/90 text-white'
+                        : 'border-red-300/60 bg-red-950/85 text-red-200'
+                  }`}
+                >
+                  {toast.text}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* BOTTOM BAR */}
