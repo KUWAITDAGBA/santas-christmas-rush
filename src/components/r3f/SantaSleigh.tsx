@@ -6,8 +6,22 @@ import { sound } from '../../game/audio';
 import { stepGameplay, type AudioEvents } from '../../game/gameplay';
 import { lockClosestTarget, toggleAimTarget } from '../../game/grinch';
 import { input, readSleighInput } from '../../game/input';
+import { settings } from '../../game/settings';
 import type { SleighInput } from '../../game/sleigh';
-import { birds, game, getActiveLevel, grinch, houses, loadout, notifyUI, pickups, setPhase, sleigh, subscribeUI } from '../../game/state';
+import {
+  birds,
+  game,
+  getActiveLevel,
+  grinch,
+  houses,
+  loadout,
+  notifyUI,
+  pauseGame,
+  pickups,
+  resumeGame,
+  sleigh,
+  subscribeUI,
+} from '../../game/state';
 import { getOutfitUpgrade, getSleighUpgrade } from '../../game/upgrades';
 
 const sleighInput: SleighInput = { moveX: 0, moveZ: 0, climb: 0, boost: false };
@@ -166,10 +180,13 @@ export function SantaSleigh() {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.08);
-    if (input.menuRequested) {
-      input.menuRequested = false;
+    if (input.pauseRequested) {
+      input.pauseRequested = false;
       if (game.phase === 'playing') {
-        setPhase('menu');
+        pauseGame();
+        sound.playButtonClick();
+      } else if (game.phase === 'paused') {
+        resumeGame();
         sound.playButtonClick();
       }
     }
@@ -208,6 +225,7 @@ export function SantaSleigh() {
       getActiveLevel(),
       loadout,
       pickups,
+      settings.turnSensitivity,
     );
     if (uiDirty) notifyUI();
 

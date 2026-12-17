@@ -60,7 +60,7 @@ function VirtualJoystick() {
   return (
     <div
       ref={base}
-      className="pointer-events-auto relative rounded-full border-2 border-amber-200/70 bg-slate-900/50 backdrop-blur-sm"
+      className="np-hud-glass pointer-events-auto relative rounded-full border-2 border-sky-200/55"
       style={{ width: 'clamp(112px, 28vmin, 148px)', height: 'clamp(112px, 28vmin, 148px)', touchAction: 'none' }}
       onPointerDown={(e) => {
         if (pointer.current !== null) return;
@@ -73,7 +73,7 @@ function VirtualJoystick() {
       onPointerCancel={release}
     >
       <div
-        className="absolute left-1/2 top-1/2 h-[42%] w-[42%] rounded-full border border-white/60 bg-red-500/85 shadow-lg"
+        className="absolute left-1/2 top-1/2 h-[42%] w-[42%] rounded-full border-2 border-amber-200/80 bg-gradient-to-b from-red-500 to-rose-700 shadow-lg"
         style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }}
       />
     </div>
@@ -143,26 +143,26 @@ export function MobileControls({ touch }: { touch: boolean }) {
       <VirtualJoystick />
       <div className="flex items-end gap-2">
         <div className="flex flex-col overflow-hidden rounded-2xl">
-          <HoldButton label="▲" className="rounded-t-2xl bg-sky-600/80 text-sm" style={rocker} onChange={climbUp} />
-          <HoldButton label="▼" className="rounded-b-2xl bg-slate-700/80 text-sm" style={rocker} onChange={climbDown} />
+          <HoldButton label="▲" className="np-hud-glass rounded-t-2xl text-sm text-sky-200" style={rocker} onChange={climbUp} />
+          <HoldButton label="▼" className="np-hud-glass rounded-b-2xl text-sm text-sky-200" style={rocker} onChange={climbDown} />
         </div>
         <div className="flex flex-col items-center gap-1.5">
           <HoldButton
             label={Text.hud.aimReady}
-            className="rounded-full bg-gradient-to-b from-amber-500 to-amber-700 text-[10px] tracking-wider"
+            className="np-btn-gold rounded-full text-[10px] tracking-wider text-slate-950"
             style={{ width: 'clamp(44px, 11vmin, 54px)', height: 'clamp(34px, 8.5vmin, 42px)' }}
             onChange={toggleAimTap}
           />
           <HoldButton
             label={Text.hud.rockReady}
-            className="rounded-full bg-gradient-to-b from-slate-500 to-slate-800 text-[11px] tracking-wider"
+            className="np-btn-glass rounded-full border-amber-300/75 text-[11px] tracking-wider"
             style={{ width: 'clamp(64px, 17vmin, 82px)', height: 'clamp(64px, 17vmin, 82px)' }}
             onChange={throwRockTap}
           />
         </div>
         <HoldButton
           label={Text.hud.boostReady}
-          className="rounded-full bg-gradient-to-b from-amber-400 to-red-600 text-[11px] tracking-wider"
+          className="np-btn-crimson rounded-full text-[11px] tracking-wider"
           style={{ width: 'clamp(70px, 18.5vmin, 90px)', height: 'clamp(70px, 18.5vmin, 90px)' }}
           onChange={boostHold}
         />

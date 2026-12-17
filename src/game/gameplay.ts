@@ -13,7 +13,16 @@ import {
 } from './upgrades';
 import { loadLevelHouses, resetHouses, type HouseTarget } from './village';
 
-export type GamePhase = 'menu' | 'howto' | 'workshop' | 'levels' | 'playing' | 'crashing' | 'gameover';
+export type GamePhase =
+  | 'menu'
+  | 'howto'
+  | 'workshop'
+  | 'levels'
+  | 'settings'
+  | 'paused'
+  | 'playing'
+  | 'crashing'
+  | 'gameover';
 export type EndReason = 'timeout' | 'crash' | 'complete' | null;
 
 export type FallingPresent = {
@@ -68,6 +77,7 @@ export type AudioEvents = {
 
 export type GameSession = {
   phase: GamePhase;
+  returnPhase: 'menu' | 'paused';
   endReason: EndReason;
   levelId: number;
   isBossLevel: boolean;
@@ -115,6 +125,7 @@ const SPARK_COLORS = ['#ffd700', '#ff4d4f', '#34d399', '#60a5fa', '#ffffff'];
 export function createGameSession(bestScore = 0): GameSession {
   return {
     phase: 'menu',
+    returnPhase: 'menu',
     endReason: null,
     levelId: 1,
     isBossLevel: false,
@@ -177,6 +188,7 @@ export function resetSessionForPlay(
   const maxPres = loadout ? sleighUp.maxPresents : SLEIGH.maxPresents;
 
   session.phase = 'playing';
+  session.returnPhase = 'menu';
   session.endReason = null;
   session.levelId = level ? level.id : 1;
   session.isBossLevel = Boolean(level?.isBossLevel);
@@ -311,6 +323,7 @@ export function stepGameplay(
   level?: LevelConfig,
   loadout?: PlayerLoadout,
   pickups?: SkyPickup[],
+  turnSensitivity = 1,
 ): boolean {
   const clampedDt = Math.min(dt, 0.08);
   let uiDirty = false;
@@ -335,9 +348,20 @@ export function stepGameplay(
 
   if (session.shakeTimer > 0) session.shakeTimer = Math.max(0, session.shakeTimer - clampedDt);
 
-  if (session.phase === 'menu' || session.phase === 'howto' || session.phase === 'workshop' || session.phase === 'levels') {
+  if (
+    (session.phase === 'menu' ||
+      session.phase === 'howto' ||
+      session.phase === 'workshop' ||
+      session.phase === 'levels' ||
+      session.phase === 'settings') &&
+    session.returnPhase !== 'paused'
+  ) {
     session.menuTime += clampedDt;
     stepSleighMenuAutopilot(sleigh, session.menuTime, clampedDt);
+    return uiDirty;
+  }
+
+  if (session.phase === 'paused' || session.returnPhase === 'paused') {
     return uiDirty;
   }
 
@@ -383,7 +407,7 @@ export function stepGameplay(
     return true;
   }
 
-  // Move Santa's sleigh with equipped Sleigh Upgrade stats
+  // Move Santa's sleigh with equipped Sleigh Upgrade stats & turn sensitivity
   stepSleigh(
     sleigh,
     input,
@@ -391,7 +415,7 @@ export function stepGameplay(
     houses,
     loadout ? sleighUp.speedMult : 1,
     loadout ? sleighUp.boostMaxMult : 1,
-    loadout ? sleighUp.turnMult : 1,
+    (loadout ? sleighUp.turnMult : 1) * turnSensitivity,
   );
 
   // Replenish presents in Santa's bag

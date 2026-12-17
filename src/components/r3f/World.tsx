@@ -6,6 +6,7 @@ import assets from '../../assets.json';
 import { WORLD } from '../../config';
 import type { LevelConfig } from '../../game/levels';
 import { game, getActiveLevel, houses, sleigh, subscribeUI, villageProps } from '../../game/state';
+import { settings } from '../../game/settings';
 import type { HouseTarget, TreeProp } from '../../game/village';
 
 // ---- GPU Continuous Falling Snow (adapted from r3f-weather) ----
@@ -70,6 +71,8 @@ function Snowfall() {
   }, []);
 
   useFrame(({ camera }, dt) => {
+    const drawCount = settings.graphicsQuality === 'low' ? 1500 : settings.graphicsQuality === 'medium' ? 3000 : SNOW_COUNT;
+    snow.geometry.setDrawRange(0, drawCount);
     const u = (snow.material as THREE.ShaderMaterial).uniforms;
     u.uTime.value = (u.uTime.value + Math.min(dt, 0.08)) % 600;
     u.uCenter.value.copy(camera.position);

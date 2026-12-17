@@ -8,6 +8,7 @@ import { getLevelConfig, LEVELS } from './levels.ts';
 import { formatTimer } from './locale.ts';
 import { createPickups } from './pickups.ts';
 import { createSleigh, stepSleigh, type SleighInput } from './sleigh.ts';
+import { formatKeyCode, resetSettingsToDefaults, setKeyBinding, settings, updateSettings } from './settings.ts';
 import { getOutfitUpgrade, getRockUpgrade, getSleighUpgrade, type PlayerLoadout } from './upgrades.ts';
 import { createHouses } from './village.ts';
 
@@ -216,7 +217,7 @@ describe('Grinch villains, 3-rock defeat, and sleigh health', () => {
 });
 
 describe('movable Grinches, Cookie King boss, levels, and upgrades', () => {
-  it('moves patrolling Grinches widely across the map, aims rocks at any locked villain, and toggles to closest', () => {
+  it('moves patrolling Grinches widely across the map, only locks aim within realistic proximity, and toggles to closest', () => {
     const houses = createHouses();
     const grinch = createGrinch(getLevelConfig(2));
     const unit = grinch.units[0];
@@ -227,18 +228,31 @@ describe('movable Grinches, Cookie King boss, levels, and upgrades', () => {
     }
     assert.ok(Math.hypot(unit.x - startX, unit.z - startZ) > 15);
 
-    const farSleigh = { x: 80, y: 15, z: 80 };
-    const closest = getAimTarget(grinch, farSleigh);
-    assert.ok(closest);
-    const tog = toggleAimTarget(grinch, farSleigh);
-    assert.ok(tog.unit && tog.unit.id !== closest.id);
-    const back = lockClosestTarget(grinch, farSleigh);
+    // Far away (> GRINCH.aimRange from every villain): aim must NOT attach across the map!
+    grinch.units[0].x = -35;
+    grinch.units[0].z = -35;
+    grinch.units[1].x = -25;
+    grinch.units[1].z = -25;
+    grinch.units[2].x = -50;
+    grinch.units[2].z = -50;
+    grinch.units[3].x = -60;
+    grinch.units[3].z = -60;
+    const farSleigh = { x: 75, y: 15, z: 75 };
+    assert.equal(getAimTarget(grinch, farSleigh), null);
+
+    // Move realistically close to two villains -> attaches to closest and toggles to the next in-range villain
+    const closeSleigh = { x: -20, y: 14, z: -20 };
+    const closest = getAimTarget(grinch, closeSleigh);
+    assert.equal(closest?.id, grinch.units[1].id);
+    const tog = toggleAimTarget(grinch, closeSleigh);
+    assert.equal(tog.unit?.id, grinch.units[0].id);
+    const back = lockClosestTarget(grinch, closeSleigh);
     assert.equal(back?.id, closest.id);
 
     const targetBeforeHp = closest.hp;
-    throwPlayerRock(grinch, farSleigh, 0, { x: 0, z: 0 });
+    throwPlayerRock(grinch, closeSleigh, 0, { x: 0, z: 0 });
     for (let f = 0; f < 100 && grinch.rocks.length > 0; f++) {
-      stepGrinch(grinch, farSleigh, 1, 0.03, houses, getLevelConfig(2), () => 0.99);
+      stepGrinch(grinch, closeSleigh, 1, 0.03, houses, getLevelConfig(2), () => 0.99);
     }
     assert.ok(closest.hp < targetBeforeHp);
   });
@@ -301,14 +315,16 @@ describe('movable Grinches, Cookie King boss, levels, and upgrades', () => {
     }
     assert.equal(session.phase, 'playing');
 
-    // Defeat all ground villains + Giant Cookie King Boss -> level clears cleanly!
+    // Fly into realistic proximity of each active villain + Giant Cookie King Boss and defeat them
     while (session.phase === 'playing') {
-      const target = getAimTarget(grinch, sleigh.pos);
-      if (!target) break;
+      const nextEnemy = grinch.units.find((u) => u.status === 'active');
+      if (!nextEnemy) break;
       session.rockCooldownTimer = 0;
-      sleigh.pos.x = target.x;
-      sleigh.pos.z = target.z + 6;
+      sleigh.pos.x = nextEnemy.x;
+      sleigh.pos.z = nextEnemy.z + 6;
       sleigh.pos.y = 10;
+      const target = getAimTarget(grinch, sleigh.pos);
+      assert.ok(target);
       stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, true, bossLevel, loadout);
       for (let f = 0; f < 60 && grinch.rocks.length > 0 && session.phase === 'playing'; f++) {
         stepGameplay(session, sleigh, houses, birds, idle(), 0.02, {}, () => 0.99, grinch, false, bossLevel, loadout);
@@ -318,5 +334,39 @@ describe('movable Grinches, Cookie King boss, levels, and upgrades', () => {
     assert.ok(grinch.units.every((u) => u.status === 'defeated'));
     assert.equal(session.phase, 'gameover');
     assert.equal(session.endReason, 'complete');
+  });
+
+  it('freezes gameplay simulation while paused or viewing subscreens from pause, and updates settings safely', () => {
+    const lvl = getLevelConfig(1);
+    const houses = createHouses(lvl.houseCount, lvl.theme);
+    const sleigh = createSleigh();
+    const birds = createBirds();
+    const grinch = createGrinch(lvl);
+    const session = createGameSession();
+    resetSessionForPlay(session, sleigh, houses, birds, grinch, lvl);
+
+    const beforeTime = session.timeRemaining;
+    const beforePos = { ...sleigh.pos };
+
+    session.phase = 'paused';
+    session.returnPhase = 'paused';
+    for (let i = 0; i < 15; i++) {
+      stepGameplay(session, sleigh, houses, birds, { ...idle(), moveZ: 1 }, 0.05, {}, () => 0.99, grinch, false, lvl);
+    }
+    assert.equal(session.timeRemaining, beforeTime);
+    assert.equal(sleigh.pos.z, beforePos.z);
+
+    session.phase = 'settings';
+    stepGameplay(session, sleigh, houses, birds, { ...idle(), moveZ: 1 }, 0.05, {}, () => 0.99, grinch, false, lvl);
+    assert.equal(session.timeRemaining, beforeTime);
+
+    updateSettings({ graphicsQuality: 'low', turnSensitivity: 1.4 });
+    setKeyBinding('rock', 'KeyJ');
+    assert.equal(settings.graphicsQuality, 'low');
+    assert.equal(settings.keyBindings.rock, 'KeyJ');
+    assert.equal(formatKeyCode('KeyJ'), 'J');
+    resetSettingsToDefaults();
+    assert.equal(settings.graphicsQuality, 'high');
+    assert.equal(settings.keyBindings.rock, 'Space');
   });
 });

@@ -195,13 +195,21 @@ function insideHouseFootprint(x: number, z: number, houses: HouseTarget[]): bool
   return false;
 }
 
-/** Returns all active villains sorted closest-first to Santa's sleigh. */
+function getUnitAimRange(u: GrinchUnit): number {
+  return u.isBoss ? GRINCH.bossAimRange : GRINCH.aimRange;
+}
+
+/** Returns all active villains within realistic throwing range, sorted closest-first to Santa's sleigh. */
 export function getSortedActiveTargets(
   g: GrinchManagerState,
   sleighPos: { x: number; y: number; z: number },
 ): GrinchUnit[] {
   return g.units
-    .filter((u) => u.status === 'active')
+    .filter((u) => {
+      if (u.status !== 'active') return false;
+      const dist = Math.hypot(u.x - sleighPos.x, u.z - sleighPos.z);
+      return dist <= getUnitAimRange(u);
+    })
     .sort(
       (a, b) =>
         Math.hypot(a.x - sleighPos.x, a.z - sleighPos.z) -
@@ -209,21 +217,23 @@ export function getSortedActiveTargets(
     );
 }
 
-/** Resolves the currently aimed villain: manual lock if active, otherwise closest villain anywhere on the map. */
+/** Resolves the currently aimed villain: manual lock if active and in range, otherwise closest in-range villain. */
 export function getAimTarget(
   g: GrinchManagerState,
   sleighPos: { x: number; y: number; z: number },
 ): GrinchUnit | null {
   if (g.lockedTargetId !== null) {
     const pinned = g.units.find((u) => u.id === g.lockedTargetId && u.status === 'active');
-    if (pinned) return pinned;
+    if (pinned && Math.hypot(pinned.x - sleighPos.x, pinned.z - sleighPos.z) <= getUnitAimRange(pinned) + 4) {
+      return pinned;
+    }
     g.lockedTargetId = null;
   }
   const sorted = getSortedActiveTargets(g, sleighPos);
   return sorted[0] ?? null;
 }
 
-/** Immediately locks onto the closest active villain (clears any manual pin). */
+/** Immediately locks onto the closest in-range active villain (clears any manual pin). */
 export function lockClosestTarget(
   g: GrinchManagerState,
   sleighPos: { x: number; y: number; z: number },
@@ -233,8 +243,8 @@ export function lockClosestTarget(
 }
 
 /**
- * Toggles between active villains ordered by distance to Santa:
- * If locked on a non-closest villain, cycling past the list returns cleanly to Closest (`lockedTargetId = null`).
+ * Toggles between active in-range villains ordered by distance to Santa:
+ * If locked on a non-closest villain, cycling past the in-range list returns cleanly to Closest (`lockedTargetId = null`).
  */
 export function toggleAimTarget(
   g: GrinchManagerState,

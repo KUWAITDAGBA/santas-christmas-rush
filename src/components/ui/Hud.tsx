@@ -3,8 +3,22 @@ import { SLEIGH, TIMER } from '../../config';
 import { sound } from '../../game/audio';
 import { getAimTarget, lockClosestTarget, toggleAimTarget, type EnemyKind } from '../../game/grinch';
 import { Text, formatTimer, t } from '../../game/locale';
-import { game, getActiveLevel, grinch, houses, loadout, notifyUI, sleigh, subscribeUI } from '../../game/state';
-import { getSleighUpgrade } from '../../game/upgrades';
+import { settings, subscribeSettings } from '../../game/settings';
+import {
+  game,
+  getActiveLevel,
+  grinch,
+  houses,
+  loadout,
+  notifyUI,
+  openSubscreen,
+  pauseGame,
+  sleigh,
+  subscribeUI,
+} from '../../game/state';
+import { getRockUpgrade, getSleighUpgrade } from '../../game/upgrades';
+import { RockAmmoIllustration } from './GameArt';
+import { Minimap } from './Minimap';
 
 const VILLAIN_NAMES: Record<EnemyKind, string> = {
   grinch: 'Grinch',
@@ -13,10 +27,36 @@ const VILLAIN_NAMES: Record<EnemyKind, string> = {
   boss: 'Cookie King Boss',
 };
 
+function HudCoinBadge({ coins }: { coins: number }) {
+  const prevRef = useRef(coins);
+  const [pop, setPop] = useState(false);
+
+  useEffect(() => {
+    if (prevRef.current !== coins) {
+      prevRef.current = coins;
+      setPop(true);
+      const id = window.setTimeout(() => setPop(false), 500);
+      return () => clearTimeout(id);
+    }
+  }, [coins]);
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border border-amber-300/45 bg-amber-400/20 px-2 py-0.5 font-festive text-[11px] font-black text-amber-200 ${
+        pop ? 'animate-coin-pop ring-2 ring-amber-300/70' : ''
+      }`}
+    >
+      <span aria-hidden="true">🪙</span>
+      <span>{coins}</span>
+    </span>
+  );
+}
+
 export function Hud({ touch }: { touch: boolean }) {
   const timerEl = useRef<HTMLDivElement>(null);
   const boostBarEl = useRef<HTMLDivElement>(null);
   const replenishBarEl = useRef<HTMLDivElement>(null);
+  const rockReadyEl = useRef<HTMLDivElement>(null);
   const grinchEl = useRef<HTMLDivElement>(null);
   const aimEl = useRef<HTMLButtonElement>(null);
   const [, setTick] = useState(0);
@@ -25,9 +65,11 @@ export function Hud({ touch }: { touch: boolean }) {
   useEffect(() => {
     const unsubUI = subscribeUI(() => setTick((n) => n + 1));
     const unsubAudio = sound.subscribe(() => setMuted(sound.isMuted()));
+    const unsubSettings = subscribeSettings(() => setTick((n) => n + 1));
     return () => {
       unsubUI();
       unsubAudio();
+      unsubSettings();
     };
   }, []);
 
@@ -37,11 +79,11 @@ export function Hud({ touch }: { touch: boolean }) {
       if (el) {
         const rem = game.timeRemaining;
         el.textContent = formatTimer(rem);
-        el.classList.remove('text-white', 'text-emerald-200', 'text-amber-400', 'text-red-400', 'animate-timer-pulse');
+        el.classList.remove('text-white', 'text-emerald-200', 'text-amber-300', 'text-red-400', 'animate-timer-pulse');
         if (rem <= TIMER.redThreshold) {
           el.classList.add('text-red-400', 'animate-timer-pulse');
         } else if (rem <= TIMER.orangeThreshold) {
-          el.classList.add('text-amber-400');
+          el.classList.add('text-amber-300');
         } else {
           el.classList.add('text-emerald-200');
         }
@@ -59,6 +101,14 @@ export function Hud({ touch }: { touch: boolean }) {
             : Math.max(0, Math.min(100, (game.presentReplenishTimer / SLEIGH.replenishSeconds) * 100));
         replenishBarEl.current.style.width = `${pct}%`;
       }
+      if (rockReadyEl.current) {
+        const cd = Math.max(0, game.rockCooldownTimer);
+        rockReadyEl.current.textContent = cd > 0.05 ? `${cd.toFixed(1)}s` : 'READY';
+        rockReadyEl.current.className =
+          cd > 0.05
+            ? 'font-festive text-[10px] font-bold text-amber-300'
+            : 'font-festive text-[10px] font-black text-emerald-300';
+      }
       if (grinchEl.current) {
         const nonBoss = grinch.units.filter((u) => !u.isBoss);
         const activeCount = nonBoss.filter((u) => u.status === 'active').length;
@@ -68,17 +118,23 @@ export function Hud({ touch }: { touch: boolean }) {
         } else if (activeCount === 0) {
           grinchEl.current.textContent = Text.hud.grinchAllKO;
           grinchEl.current.className =
-            'mt-1 rounded-full border border-emerald-300/50 bg-emerald-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-emerald-200 sm:text-xs';
+            'np-hud-glass mt-1 rounded-full border-emerald-300/60 px-2.5 py-0.5 font-festive text-[10px] font-bold text-emerald-200 sm:text-xs';
         } else {
           grinchEl.current.textContent = t(Text.hud.grinchActive, { active: activeCount, total: totalCount });
           grinchEl.current.className =
-            'mt-1 rounded-full border border-lime-300/50 bg-lime-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs';
+            'np-hud-glass mt-1 rounded-full border-lime-300/50 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs';
         }
       }
       if (aimEl.current) {
         const target = getAimTarget(grinch, sleigh.pos);
-        if (!target) {
+        const anyActive = grinch.units.some((u) => u.status === 'active');
+        if (!anyActive) {
           aimEl.current.style.display = 'none';
+        } else if (!target) {
+          aimEl.current.style.display = 'inline-flex';
+          aimEl.current.textContent = `🎯 ${Text.hud.targetOutOfRange}`;
+          aimEl.current.className =
+            'np-hud-glass pointer-events-auto mt-1 items-center gap-1 rounded-full px-2.5 py-0.5 font-festive text-[10px] font-bold text-sky-200/80 sm:text-xs';
         } else {
           aimEl.current.style.display = 'inline-flex';
           const dist = Math.round(Math.hypot(target.x - sleigh.pos.x, target.z - sleigh.pos.z));
@@ -89,8 +145,8 @@ export function Hud({ touch }: { touch: boolean }) {
             dist,
           });
           aimEl.current.className = manual
-            ? 'pointer-events-auto mt-1 items-center gap-1 rounded-full border border-sky-300/70 bg-sky-900/85 px-2.5 py-0.5 font-festive text-[10px] font-bold text-sky-100 shadow transition hover:brightness-110 sm:text-xs'
-            : 'pointer-events-auto mt-1 items-center gap-1 rounded-full border border-amber-300/70 bg-amber-900/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-amber-100 shadow transition hover:brightness-110 sm:text-xs';
+            ? 'pointer-events-auto mt-1 items-center gap-1 rounded-full border border-sky-300/75 bg-sky-900/85 px-2.5 py-0.5 font-festive text-[10px] font-bold text-sky-100 shadow-lg transition hover:brightness-110 sm:text-xs'
+            : 'pointer-events-auto mt-1 items-center gap-1 rounded-full border border-amber-300/75 bg-amber-900/85 px-2.5 py-0.5 font-festive text-[10px] font-bold text-amber-100 shadow-lg transition hover:brightness-110 sm:text-xs';
         }
       }
     }, 100);
@@ -100,67 +156,80 @@ export function Hud({ touch }: { touch: boolean }) {
   if (game.phase !== 'playing' && game.phase !== 'crashing') return null;
 
   const activeLevel = getActiveLevel();
+  const equippedRock = getRockUpgrade(loadout.equippedRock);
   const hpPct = Math.max(0, Math.min(100, (game.sleighHealth / Math.max(1, game.sleighMaxHealth)) * 100));
   const bossPct = Math.max(0, Math.min(100, (game.bossHp / Math.max(1, game.bossMaxHp)) * 100));
+  const bossEnraged = game.isBossLevel && !game.bossDefeated && game.bossHp > 0 && game.bossHp <= game.bossMaxHp * 0.5;
+  const defeatedVillains = grinch.units.filter((u) => u.status === 'defeated').length;
+  const giftsDone = game.deliveredCount >= houses.length;
+  const villainsDone = defeatedVillains >= grinch.units.length;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2 sm:p-4">
-      {/* TOP BAR */}
-      <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-        {/* TOP LEFT: Level, Gifts, Score, Coins & Health */}
-        <div className="flex min-w-0 flex-col gap-1 rounded-2xl border border-amber-300/35 bg-slate-950/75 px-2.5 py-1.5 text-white shadow-xl backdrop-blur-md sm:gap-1.5 sm:px-3.5 sm:py-2.5">
-          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1 text-[10px] font-bold sm:text-xs">
-            <span className="text-sky-300">
+      {/* TOP HUD ROW */}
+      <div className="flex items-start justify-between gap-2">
+        {/* TOP LEFT: Mission Objectives, Score, Coins & Sleigh Hull */}
+        <div className="np-hud-glass flex min-w-0 max-w-[168px] flex-col gap-1.5 rounded-2xl px-2.5 py-2 text-white sm:max-w-[235px] sm:px-3.5 sm:py-2.5">
+          <div className="flex items-center justify-between gap-1.5 border-b border-sky-200/15 pb-1">
+            <span className="truncate font-festive text-[10px] font-extrabold text-sky-200 sm:text-xs">
               {activeLevel.badge} · {Text.levels[activeLevel.nameKey]}
             </span>
-            <span className="text-amber-300">🪙 {loadout.coins}</span>
+            <HudCoinBadge coins={loadout.coins} />
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <span aria-hidden="true" className="text-sm sm:text-lg">🎁</span>
-            <div>
-              <div className="text-[9px] font-bold uppercase tracking-wider text-amber-200/80 sm:text-[11px]">
-                {Text.hud.giftsLabel}
-              </div>
-              <div className="font-festive text-sm font-bold leading-tight text-white sm:text-lg">
+          {/* Objectives Checklist */}
+          <div className="space-y-1 text-[10px] sm:text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-sky-100/85">🎁 {Text.hud.giftsLabel}</span>
+              <span className={`font-festive font-black ${giftsDone ? 'text-emerald-300' : 'text-white'}`}>
+                {giftsDone ? '✓ ' : ''}
                 {t(Text.hud.giftsValue, { delivered: game.deliveredCount, total: houses.length })}
-              </div>
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-sky-100/85">👾 {Text.hud.villainsRemainingLabel}</span>
+              <span className={`font-festive font-black ${villainsDone ? 'text-emerald-300' : 'text-amber-200'}`}>
+                {villainsDone ? '✓ ' : ''}
+                {defeatedVillains} / {grinch.units.length}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 border-t border-white/10 pt-1 sm:gap-2 sm:pt-1.5">
-            <span aria-hidden="true" className="text-sm sm:text-base">⭐</span>
-            <div className="flex items-baseline gap-1.5 sm:gap-2">
-              <span className="text-[9px] font-bold uppercase tracking-wider text-amber-200/80 sm:text-[11px]">
-                {Text.hud.scoreLabel}
-              </span>
-              <span className="font-festive text-sm font-bold text-amber-300 sm:text-lg">
+          {/* Score + Streak */}
+          <div className="flex items-center justify-between gap-1.5 border-t border-sky-200/15 pt-1">
+            <span className="text-[10px] font-bold text-sky-100/80 sm:text-[11px]">⭐ {Text.hud.scoreLabel}</span>
+            <div className="flex items-center gap-1">
+              <span className="font-festive text-sm font-black text-amber-300 sm:text-base">
                 {t(Text.hud.scoreValue, { score: game.score })}
               </span>
               {game.streak >= 2 && (
-                <span className="rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 sm:px-2 sm:text-xs">
-                  {t(Text.hud.streakBadge, { streak: game.streak })}
+                <span className="rounded-full bg-emerald-500/30 px-1.5 py-0.5 font-festive text-[9px] font-black text-emerald-200">
+                  x{game.streak}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Sleigh Health Bar */}
-          <div className="border-t border-white/10 pt-1 sm:pt-1.5">
-            <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wider sm:text-[11px]">
-              <span className="text-rose-200/90">{Text.hud.healthLabel}</span>
+          {/* Sleigh Health Gauge */}
+          <div className="border-t border-sky-200/15 pt-1">
+            <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider sm:text-[10px]">
+              <span className="text-rose-200">🛡️ {Text.hud.healthLabel}</span>
               <span
-                className={`font-festive ${
+                className={`font-festive font-black ${
                   hpPct <= 25 ? 'text-red-400' : hpPct <= 50 ? 'text-amber-300' : 'text-emerald-300'
                 }`}
               >
                 {t(Text.hud.healthValue, { hp: game.sleighHealth, max: game.sleighMaxHealth })}
               </span>
             </div>
-            <div className="mt-0.5 h-2 w-full overflow-hidden rounded-full bg-white/15">
+            <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-950/75 ring-1 ring-white/10">
               <div
-                className={`h-full transition-all duration-150 ${
-                  hpPct <= 25 ? 'bg-red-500' : hpPct <= 50 ? 'bg-amber-400' : 'bg-emerald-400'
+                className={`h-full rounded-full transition-all duration-150 ${
+                  hpPct <= 25
+                    ? 'bg-gradient-to-r from-red-600 to-rose-400'
+                    : hpPct <= 50
+                      ? 'bg-gradient-to-r from-amber-500 to-yellow-300'
+                      : 'bg-gradient-to-r from-emerald-500 to-lime-300'
                 }`}
                 style={{ width: `${hpPct}%` }}
               />
@@ -168,36 +237,53 @@ export function Hud({ touch }: { touch: boolean }) {
           </div>
         </div>
 
-        {/* TOP CENTER: Timer + Boss HP + Grinch Status + Drop Zone */}
+        {/* TOP CENTER: Timer, Boss Battle Health Bar, Target Lock Pill & Drop Zone Beacon */}
         <div className="flex shrink-0 flex-col items-center">
-          <div className="rounded-2xl border-2 border-amber-300/45 bg-slate-950/80 px-3 py-1.5 shadow-2xl backdrop-blur-md sm:px-5 sm:py-2">
+          <div className="np-hud-glass rounded-2xl border-amber-300/45 px-3.5 py-1 sm:px-6 sm:py-1.5">
             <div
               ref={timerEl}
-              className="font-festive text-2xl font-bold tracking-wider text-emerald-200 sm:text-4xl"
+              className="text-arcade-stroke font-festive text-2xl font-black tracking-wider text-emerald-200 sm:text-4xl"
             >
               {formatTimer(game.timeRemaining)}
             </div>
           </div>
 
           {game.isBossLevel && (
-            <div className="mt-1.5 w-44 rounded-xl border border-red-400/60 bg-red-950/85 px-2.5 py-1 shadow-xl backdrop-blur-md sm:w-56">
-              <div className="flex items-center justify-between text-[10px] font-bold text-red-200">
-                <span>👑 {Text.hud.bossLabel}</span>
-                <span>
+            <div
+              className={`mt-1.5 w-48 rounded-2xl border px-3 py-1.5 shadow-2xl backdrop-blur-md sm:w-64 ${
+                bossEnraged
+                  ? 'border-red-400/90 bg-gradient-to-r from-red-950/90 via-rose-900/85 to-red-950/90 ring-1 ring-amber-300/50'
+                  : 'border-rose-400/60 bg-slate-950/85'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1 text-[10px] font-black text-rose-100 sm:text-[11px]">
+                <span className="flex items-center gap-1">
+                  <span>👑</span>
+                  <span>{Text.hud.bossLabel}</span>
+                </span>
+                {bossEnraged && (
+                  <span className="animate-pulse rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] text-white">
+                    {Text.hud.bossEnraged}
+                  </span>
+                )}
+                <span className="font-festive text-amber-300">
                   {game.bossDefeated
                     ? Text.hud.bossDefeatedBadge
                     : t(Text.hud.bossValue, { hp: game.bossHp, max: game.bossMaxHp })}
                 </span>
               </div>
-              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-black/50">
-                <div className="h-full bg-gradient-to-r from-red-500 to-amber-400 transition-all duration-150" style={{ width: `${bossPct}%` }} />
+              <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-black/65 ring-1 ring-white/15">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-300 transition-all duration-150"
+                  style={{ width: `${bossPct}%` }}
+                />
               </div>
             </div>
           )}
 
           <div
             ref={grinchEl}
-            className="mt-1 rounded-full border border-lime-300/50 bg-lime-950/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs"
+            className="np-hud-glass mt-1 rounded-full border-lime-300/50 px-2.5 py-0.5 font-festive text-[10px] font-bold text-lime-200 sm:text-xs"
           >
             {t(Text.hud.grinchActive, { active: activeLevel.grinchCount, total: activeLevel.grinchCount })}
           </div>
@@ -214,51 +300,70 @@ export function Hud({ touch }: { touch: boolean }) {
               }
               notifyUI();
             }}
-            className="pointer-events-auto mt-1 inline-flex items-center gap-1 rounded-full border border-amber-300/70 bg-amber-900/80 px-2.5 py-0.5 font-festive text-[10px] font-bold text-amber-100 shadow sm:text-xs"
+            className="np-hud-glass pointer-events-auto mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-festive text-[10px] font-bold text-amber-100 sm:text-xs"
           >
             🎯
           </button>
 
           {game.targetHouseId !== null && game.phase === 'playing' && (
-            <div className="mt-1.5 rounded-full border border-emerald-300/60 bg-emerald-600/85 px-2.5 py-0.5 font-festive text-[10px] font-bold tracking-wider text-white shadow-lg sm:mt-2 sm:px-3.5 sm:py-1 sm:text-xs">
-              {Text.hud.dropZoneReady}
+            <div className="np-btn-emerald animate-np-in mt-1.5 rounded-full px-3 py-0.5 font-festive text-[10px] font-black tracking-wider text-white sm:px-4 sm:py-1 sm:text-xs">
+              ✨ {Text.hud.dropZoneReady}
             </div>
           )}
         </div>
 
-        {/* TOP RIGHT: Remaining Villains Badge + Sound Button */}
+        {/* TOP RIGHT: Quick Buttons + Radar Minimap + Corner Notifications */}
         <div className="flex min-w-0 flex-col items-end gap-1.5 sm:gap-2">
-          <div className="rounded-2xl border border-amber-300/35 bg-slate-950/75 px-2.5 py-1.5 text-right text-white shadow-xl backdrop-blur-md sm:px-3.5 sm:py-2">
-            <div className="text-[9px] font-bold uppercase tracking-wider text-amber-200/80 sm:text-[11px]">
-              {Text.hud.villainsRemainingLabel}
-            </div>
-            <div className="font-festive text-sm font-bold text-emerald-300 sm:text-lg">
-              {grinch.units.filter((u) => u.status === 'defeated').length} / {grinch.units.length}
-            </div>
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                sound.playButtonClick();
+                pauseGame();
+              }}
+              aria-label={Text.hud.pauseBtn}
+              className="np-hud-glass flex h-8 items-center gap-1 rounded-full px-2.5 font-festive text-xs font-bold text-white transition hover:brightness-125 sm:h-9 sm:px-3"
+            >
+              <span>⏸</span>
+              <span className="hidden sm:inline">{Text.hud.pauseBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                sound.playButtonClick();
+                openSubscreen('settings', 'paused');
+              }}
+              aria-label={Text.menu.settings}
+              className="np-hud-glass flex h-8 w-8 items-center justify-center rounded-full text-sm text-white transition hover:brightness-125 sm:h-9 sm:w-9"
+            >
+              ⚙️
+            </button>
+
+            <button
+              type="button"
+              onClick={() => sound.toggleMute()}
+              aria-label={muted ? Text.hud.soundOff : Text.hud.soundOn}
+              className="np-hud-glass flex h-8 w-8 items-center justify-center rounded-full text-sm text-white transition hover:brightness-125 sm:h-9 sm:w-9"
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => sound.toggleMute()}
-            aria-label={muted ? Text.hud.soundOff : Text.hud.soundOn}
-            className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/25 bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg backdrop-blur-md transition hover:bg-slate-900 sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs"
-          >
-            <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
-            <span className="hidden sm:inline">{muted ? Text.hud.soundOff : Text.hud.soundOn}</span>
-          </button>
+          {settings.showMinimap && <Minimap />}
 
-          {/* TOAST NOTIFICATIONS (top-right corner so center character stays unobstructed) */}
+          {/* Animated Top-Right Event Notifications */}
           {game.toasts.length > 0 && (
-            <div className="pointer-events-none mt-1 flex max-w-[180px] flex-col items-end gap-1 sm:max-w-[265px] sm:gap-1.5">
+            <div className="pointer-events-none flex max-w-[180px] flex-col items-end gap-1 sm:max-w-[260px] sm:gap-1.5">
               {game.toasts.map((toast) => (
                 <div
                   key={toast.id}
-                  className={`rounded-xl border px-2.5 py-1 text-right font-festive text-[10px] font-bold leading-snug shadow-xl backdrop-blur-md sm:px-3 sm:text-xs ${
+                  className={`animate-np-in rounded-2xl border px-3 py-1.5 text-right font-festive text-[10px] font-bold leading-snug shadow-xl backdrop-blur-md sm:text-xs ${
                     toast.kind === 'success'
-                      ? 'border-emerald-300/60 bg-emerald-900/85 text-emerald-100'
+                      ? 'border-emerald-300/65 bg-emerald-950/85 text-emerald-100'
                       : toast.kind === 'crash'
-                        ? 'border-red-300/80 bg-red-700/90 text-white'
-                        : 'border-red-300/60 bg-red-950/85 text-red-200'
+                        ? 'border-red-300/85 bg-red-700/90 text-white'
+                        : 'border-rose-300/65 bg-rose-950/85 text-rose-100'
                   }`}
                 >
                   {toast.text}
@@ -269,11 +374,12 @@ export function Hud({ touch }: { touch: boolean }) {
         </div>
       </div>
 
-      {/* BOTTOM BAR */}
+      {/* BOTTOM BAR: Gift Bag, Illustrated Equipped Weapon & Boost Meter */}
       <div className={`flex flex-col items-center gap-1.5 ${touch ? 'mb-36 sm:mb-32' : ''}`}>
-        <div className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl border border-amber-300/35 bg-slate-950/75 px-3 py-1.5 text-white shadow-xl backdrop-blur-md sm:px-4 sm:py-2">
+        <div className="np-hud-glass flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-1.5 text-white sm:px-4 sm:py-2">
+          {/* Gift Bag */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200/85 sm:text-xs">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-200 sm:text-xs">
               {Text.hud.presentsLabel}
             </span>
             <div className="flex items-center gap-0.5 sm:gap-1">
@@ -289,24 +395,44 @@ export function Hud({ touch }: { touch: boolean }) {
                 </span>
               ))}
             </div>
-            <div className="h-1.5 w-8 overflow-hidden rounded-full bg-white/15 sm:w-12">
+            <div className="h-1.5 w-8 overflow-hidden rounded-full bg-slate-950/75 ring-1 ring-white/10 sm:w-12">
               <div ref={replenishBarEl} className="h-full bg-emerald-400 transition-all duration-100" style={{ width: '100%' }} />
             </div>
           </div>
 
-          <div className="hidden h-4 w-px bg-white/15 sm:block" />
+          <div className="hidden h-5 w-px bg-sky-200/20 sm:block" />
 
+          {/* Illustrated Equipped Rock Ammo Indicator */}
+          <div className="flex items-center gap-2 rounded-xl border border-sky-200/20 bg-slate-950/55 px-2 py-0.5">
+            <RockAmmoIllustration id={equippedRock.id} className="h-6 w-7 shrink-0" />
+            <div className="leading-tight">
+              <div className="font-festive text-[10px] font-black text-white">
+                {Text.workshop[equippedRock.nameKey]} ({equippedRock.damage}x)
+              </div>
+              <div ref={rockReadyEl} className="font-festive text-[10px] font-black text-emerald-300">
+                READY
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden h-5 w-px bg-sky-200/20 sm:block" />
+
+          {/* Boost Energy */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200/85 sm:text-xs">
-              {Text.hud.boostReady}
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-200 sm:text-xs">
+              ⚡ {Text.hud.boostReady}
             </span>
-            <div className="h-2 w-14 overflow-hidden rounded-full bg-white/15 sm:w-20">
-              <div ref={boostBarEl} className="h-full bg-amber-400 transition-all duration-100" style={{ width: '100%' }} />
+            <div className="h-2 w-14 overflow-hidden rounded-full bg-slate-950/75 ring-1 ring-white/10 sm:w-20">
+              <div
+                ref={boostBarEl}
+                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 transition-all duration-100"
+                style={{ width: '100%' }}
+              />
             </div>
           </div>
         </div>
 
-        <div className="max-w-[92vw] rounded-full bg-slate-950/60 px-3 py-1 text-center text-[10px] font-semibold text-slate-200/90 backdrop-blur-sm sm:px-3.5 sm:text-[11px]">
+        <div className="np-hud-glass max-w-[94vw] rounded-full px-3.5 py-1 text-center text-[10px] font-semibold text-sky-100/90 sm:text-[11px]">
           {touch ? Text.hud.hintMobile : Text.hud.hintDesktop}
         </div>
       </div>

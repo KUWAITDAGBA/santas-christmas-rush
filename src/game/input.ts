@@ -1,3 +1,4 @@
+import { settings } from './settings';
 import type { SleighInput } from './sleigh';
 
 export const input = {
@@ -15,41 +16,55 @@ export const input = {
   toggleTargetRequested: false,
   /** Snap target lock immediately back to closest active villain (F key). */
   closestTargetRequested: false,
-  /** Quick menu/reset request on R key. */
-  menuRequested: false,
+  /** Toggle Pause Menu (Escape / P / Pause button). */
+  pauseRequested: false,
+  /** Optional listener used by Settings key-rebind UI so presses aren't treated as gameplay while capturing. */
+  capturingKey: false,
 };
 
-const FORWARD = ['KeyW', 'ArrowUp'];
-const BACKWARD = ['KeyS', 'ArrowDown'];
-const LEFT = ['KeyA', 'ArrowLeft'];
-const RIGHT = ['KeyD', 'ArrowRight'];
-const ROCK = ['Space'];
-const BOOST = ['ShiftLeft', 'ShiftRight'];
-const CLIMB_UP = ['KeyE'];
-const CLIMB_DOWN = ['KeyQ', 'ControlLeft', 'ControlRight'];
-const TARGET_TOGGLE = ['Tab', 'KeyC'];
-const TARGET_CLOSEST = ['KeyF'];
-const MENU_KEY = ['KeyR'];
-
-const any = (codes: string[]) => codes.some((c) => input.keys.has(c));
+const isDown = (codes: string[]) => codes.some((c) => input.keys.has(c));
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
 export function readSleighInput(out: SleighInput): SleighInput {
-  out.moveX = clamp1((any(RIGHT) ? 1 : 0) - (any(LEFT) ? 1 : 0) + input.joyX);
-  out.moveZ = clamp1((any(FORWARD) ? 1 : 0) - (any(BACKWARD) ? 1 : 0) + input.joyY);
-  out.climb = clamp1((any(CLIMB_UP) ? 1 : 0) - (any(CLIMB_DOWN) ? 1 : 0) + input.touchClimb);
-  out.boost = any(BOOST) || input.touchBoost;
+  const kb = settings.keyBindings;
+  const fwd = isDown([kb.forward, 'ArrowUp']);
+  const bwd = isDown([kb.backward, 'ArrowDown']);
+  const lft = isDown([kb.left, 'ArrowLeft']);
+  const rgt = isDown([kb.right, 'ArrowRight']);
+  const up = isDown([kb.climbUp]);
+  const dwn = isDown([kb.climbDown, 'ControlLeft', 'ControlRight']);
+  const bst = isDown([kb.boost, 'ShiftRight', 'ShiftLeft']);
+
+  out.moveX = clamp1((rgt ? 1 : 0) - (lft ? 1 : 0) + input.joyX);
+  out.moveZ = clamp1((fwd ? 1 : 0) - (bwd ? 1 : 0) + input.joyY);
+  out.climb = clamp1((up ? 1 : 0) - (dwn ? 1 : 0) + input.touchClimb);
+  out.boost = bst || input.touchBoost;
   return out;
 }
 
 export function bindKeyboard() {
-  const preventCodes = new Set([...FORWARD, ...BACKWARD, ...LEFT, ...RIGHT, ...ROCK, ...TARGET_TOGGLE]);
   const down = (e: KeyboardEvent) => {
+    if (input.capturingKey) return;
+    const kb = settings.keyBindings;
+    const preventCodes = new Set([
+      kb.forward,
+      kb.backward,
+      kb.left,
+      kb.right,
+      kb.rock,
+      kb.toggleTarget,
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Space',
+      'Tab',
+    ]);
     if (preventCodes.has(e.code)) e.preventDefault();
-    if (ROCK.includes(e.code) && !e.repeat) input.rockRequested = true;
-    if (TARGET_TOGGLE.includes(e.code) && !e.repeat) input.toggleTargetRequested = true;
-    if (TARGET_CLOSEST.includes(e.code) && !e.repeat) input.closestTargetRequested = true;
-    if (MENU_KEY.includes(e.code) && !e.repeat) input.menuRequested = true;
+    if ((e.code === kb.rock) && !e.repeat) input.rockRequested = true;
+    if ((e.code === kb.toggleTarget || e.code === 'KeyC') && !e.repeat) input.toggleTargetRequested = true;
+    if (e.code === kb.closestTarget && !e.repeat) input.closestTargetRequested = true;
+    if ((e.code === kb.pause || e.code === 'KeyP') && !e.repeat) input.pauseRequested = true;
     input.keys.add(e.code);
   };
   const up = (e: KeyboardEvent) => input.keys.delete(e.code);

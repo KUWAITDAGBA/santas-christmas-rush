@@ -142,9 +142,39 @@ export function setPhase(phase: GamePhase) {
     const lvl = getActiveLevel();
     resetSessionForPlay(game, sleigh, houses, birds, grinch, lvl, loadout, pickups);
     game.phase = 'menu';
+    game.returnPhase = 'menu';
     game.endReason = null;
   } else {
     game.phase = phase;
+  }
+  notifyUI();
+}
+
+export function pauseGame() {
+  if (game.phase !== 'playing') return;
+  game.returnPhase = 'paused';
+  game.phase = 'paused';
+  notifyUI();
+}
+
+export function resumeGame() {
+  if (game.phase !== 'paused' && game.returnPhase !== 'paused') return;
+  game.returnPhase = 'menu';
+  game.phase = 'playing';
+  notifyUI();
+}
+
+export function openSubscreen(phase: 'settings' | 'workshop' | 'howto' | 'levels', from?: 'menu' | 'paused') {
+  game.returnPhase = from ?? (game.phase === 'paused' ? 'paused' : 'menu');
+  game.phase = phase;
+  notifyUI();
+}
+
+export function closeSubscreen() {
+  if (game.returnPhase === 'paused') {
+    game.phase = 'paused';
+  } else {
+    game.phase = 'menu';
   }
   notifyUI();
 }

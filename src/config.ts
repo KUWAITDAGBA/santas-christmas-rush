@@ -65,9 +65,11 @@ export const GRINCH = {
   shotSpeed: 24,
   shotDamage: 20,
   shotHitRadius: 2.35,
-  /** Rock throw cooldown (s), gravity, and hit radius against a Grinch. */
+  /** Rock throw cooldown (s), gravity, aim lock range, and hit radius against a Grinch. */
   rockCooldown: 0.35,
   rockGravity: 34,
+  aimRange: 42,
+  bossAimRange: 50,
   rockHitRadius: 4.0,
   knockoutBonusPoints: 250,
 };

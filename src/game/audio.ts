@@ -1,4 +1,5 @@
 import assets from '../assets.json';
+import { settings } from './settings';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -43,7 +44,7 @@ class SoundEngine {
     if (!this.bgmEl && assets.audio?.bgm?.url) {
       const a = new Audio(assets.audio.bgm.url);
       a.loop = true;
-      a.volume = 0.34;
+      a.volume = 0.34 * (settings.musicVolume / 100);
       a.preload = 'auto';
       a.addEventListener('canplaythrough', () => {
         this.bgmReady = true;
@@ -85,6 +86,11 @@ class SoundEngine {
   }
 
   setFlyingAmbience(active: boolean, speedRatio: number) {
+    const sfxScale = settings.sfxVolume / 100;
+    const musScale = settings.musicVolume / 100;
+    if (this.bgmEl && this.bgmReady) {
+      this.bgmEl.volume = 0.34 * musScale;
+    }
     if (this.muted || !active) {
       if (this.bellsEl && !this.bellsEl.paused) this.bellsEl.pause();
       if (this.windGain && this.ctx) {
@@ -94,7 +100,7 @@ class SoundEngine {
     }
     this.ensureStreams();
     if (this.bellsEl && this.bellsReady) {
-      this.bellsEl.volume = 0.08 + Math.min(1, speedRatio) * 0.16;
+      this.bellsEl.volume = (0.08 + Math.min(1, speedRatio) * 0.16) * musScale;
       if (this.bellsEl.paused) {
         void this.bellsEl.play().catch(() => {});
       }
@@ -103,7 +109,7 @@ class SoundEngine {
     if (ctx && ctx.state === 'running') {
       if (!this.windGain) this.initWindNode(ctx);
       if (this.windGain) {
-        this.windGain.gain.setTargetAtTime(0.012 + Math.min(1, speedRatio) * 0.025, ctx.currentTime, 0.1);
+        this.windGain.gain.setTargetAtTime((0.012 + Math.min(1, speedRatio) * 0.025) * sfxScale, ctx.currentTime, 0.1);
       }
     }
   }
@@ -129,8 +135,14 @@ class SoundEngine {
     this.windGain = gain;
   }
 
+  syncVolumes() {
+    if (this.bgmEl) this.bgmEl.volume = 0.34 * (settings.musicVolume / 100);
+    if (this.bellsEl) this.bellsEl.volume = 0.16 * (settings.musicVolume / 100);
+  }
+
   syncMusicPlayback() {
-    if (this.muted) {
+    this.syncVolumes();
+    if (this.muted || settings.musicVolume <= 0) {
       if (this.bgmEl && !this.bgmEl.paused) this.bgmEl.pause();
       if (this.bellsEl && !this.bellsEl.paused) this.bellsEl.pause();
       this.stopFallbackMusic();
@@ -173,7 +185,9 @@ class SoundEngine {
   }
 
   private tone(freq: number, duration: number, type: OscillatorType, volume: number, endFreq?: number, delay = 0) {
-    if (this.muted) return;
+    const sfxScale = settings.sfxVolume / 100;
+    if (this.muted || sfxScale <= 0) return;
+    const scaledVol = Math.max(0.0002, volume * sfxScale);
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
@@ -183,7 +197,7 @@ class SoundEngine {
     osc.frequency.setValueAtTime(freq, now);
     if (endFreq !== undefined) osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+    gain.gain.linearRampToValueAtTime(scaledVol, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
